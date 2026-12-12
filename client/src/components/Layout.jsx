@@ -11,16 +11,27 @@ import {
   PanelLeftOpen,
   Crown,
   LogOut,
+  Bell,
 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import FeedbackModal from '../components/FeedbackModal';
 
-const PRIMARY_TABS = [
+// Desktop-only tabs (sidebar)
+const DESKTOP_TABS = [
   { icon: HomeIcon, label: 'Home', path: '/home' },
   { icon: Compass, label: 'Discover', path: '/discover' },
-  { icon: Bot, label: 'Nexon', path: '/nexon-ai' },
+  { icon: Briefcase, label: 'Work', path: '/work' },
+  { icon: User, label: 'Profile', path: '/profile' },
+  { icon: Bell, label: 'Notifications', path: '/notifications' },
+  { icon: Bot, label: 'Nexon AI', path: '/nexon-ai' },
+];
+
+// Mobile-only tabs (bottom bar)
+const MOBILE_TABS = [
+  { icon: HomeIcon, label: 'Home', path: '/home' },
+  { icon: Compass, label: 'Discover', path: '/discover' },
   { icon: Briefcase, label: 'Work', path: '/work' },
   { icon: User, label: 'Profile', path: '/profile' },
 ];
@@ -52,8 +63,11 @@ export default function Layout() {
   };
 
   const handleTabClick = (path) => {
-    if (['/nexon-ai', '/profile'].includes(path)) guardAuthNavigation(path);
-    else navigate(path);
+    if (['/nexon-ai', '/profile', '/notifications'].includes(path)) {
+      guardAuthNavigation(path);
+    } else {
+      navigate(path);
+    }
   };
 
   const openFeedback = () => {
@@ -107,7 +121,7 @@ export default function Layout() {
         </div>
 
         <nav className={`flex-1 py-4 space-y-2 ${sidebarCollapsed ? 'px-2' : 'px-4'}`}>
-          {PRIMARY_TABS.map((item) => {
+          {DESKTOP_TABS.map((item) => {
             const active = isActive(item.path);
             return (
               <button
@@ -208,7 +222,7 @@ export default function Layout() {
               '0 8px 32px rgba(3,26,74,0.14), 0 2px 8px rgba(3,26,74,0.06), inset 0 1px 0 rgba(255,255,255,0.8)',
           }}
         >
-          {PRIMARY_TABS.map((item) => {
+          {MOBILE_TABS.map((item) => {
             const active = isActive(item.path);
             return (
               <button
