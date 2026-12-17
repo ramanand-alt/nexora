@@ -6,7 +6,6 @@ import {
   Briefcase,
   Bot,
   User,
-  MessageSquarePlus,
   PanelLeftClose,
   PanelLeftOpen,
   Crown,
@@ -16,7 +15,6 @@ import {
 
 import { useAuth } from '../context/AuthContext';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import FeedbackModal from '../components/FeedbackModal';
 
 // Desktop-only tabs (sidebar)
 const DESKTOP_TABS = [
@@ -44,7 +42,6 @@ export default function Layout() {
   const currentPath = location.pathname;
   const hideTabBar = /^\/messages\/[^/]+/.test(currentPath);
 
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const isActive = (path) =>
@@ -69,11 +66,6 @@ export default function Layout() {
     } else {
       navigate(path);
     }
-  };
-
-  const openFeedback = () => {
-    if (isGuest) navigate('/login', { state: { from: '/feedback' } });
-    else setFeedbackOpen(true);
   };
 
   return (
@@ -146,17 +138,6 @@ export default function Layout() {
               </button>
             );
           })}
-
-          <button
-            onClick={openFeedback}
-            title={sidebarCollapsed ? 'Feedback' : undefined}
-            className={`w-full flex items-center rounded-xl text-[#00A3FF] bg-white/5 border border-white/10 hover:bg-white/10 transition ${
-              sidebarCollapsed ? 'justify-center px-0 py-3' : 'gap-4 px-4 py-3'
-            }`}
-          >
-            <MessageSquarePlus size={20} className="shrink-0" />
-            {!sidebarCollapsed && <span className="text-sm font-bold">Feedback</span>}
-          </button>
         </nav>
 
         <div className={`mb-4 ${sidebarCollapsed ? 'px-2' : 'p-4'}`}>
@@ -253,24 +234,9 @@ export default function Layout() {
                 </button>
               );
             })}
-
-            {/* Feedback as a direct tab */}
-            <button
-              onClick={openFeedback}
-              className="relative flex flex-col items-center justify-center flex-1 py-1.5 rounded-xl active:scale-95 transition-transform"
-              aria-label="Feedback"
-            >
-              <span className="flex flex-col items-center gap-0.5 text-[#64748B] dark:text-gray-300">
-                <MessageSquarePlus size={19} strokeWidth={2} />
-                <span className="text-[8.5px] tracking-wide font-semibold">Feedback</span>
-              </span>
-            </button>
           </nav>
         </div>
       )}
-
-      {/* Feedback modal — rendered once at root */}
-      <FeedbackModal isOpen={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
     </div>
   );
 }
