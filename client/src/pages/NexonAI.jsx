@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Mic } from 'lucide-react';
-import NexonChatApp from '../features/nexon-ai/App';
+// import NexonChatApp from '../features/nexon-ai/App';
 import VoiceAssistant from '../components/nexon-ai/VoiceAssistant';
 import { useAuth } from '../context/AuthContext';
 
