@@ -31,6 +31,7 @@ const MOBILE_TABS = [
   { icon: HomeIcon, label: 'Home', path: '/home' },
   { icon: Compass, label: 'Discover', path: '/discover' },
   { icon: Briefcase, label: 'Work', path: '/work' },
+  { icon: Bell, label: 'Notifications', path: '/notifications' },
   { icon: User, label: 'Profile', path: '/profile' },
 ];
 
