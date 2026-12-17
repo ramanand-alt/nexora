@@ -40,6 +40,7 @@ export const api = {
   getUserById: (id, token) => request(`/api/social/user/${id}`, { token }),
   getSuggestions: (token) => request('/api/social/suggestions', { token }),
   getAllJobs: (token) => request('/api/social/jobs', { token }),
+  getBusinessJobs: (id, token) => request(`/api/social/business/${id}/jobs`, { token }),
   getMyApplications: (token) =>
     request('/api/social/applications/my', { token }),
 

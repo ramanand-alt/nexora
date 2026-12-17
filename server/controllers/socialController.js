@@ -1484,12 +1484,45 @@ exports.getBusinessProfile = async (req, res) => {
   try {
     const business = await Business.findById(req.params.id);
     if (!business) return res.status(404).json({ error: 'Business not found' });
+
+    const events = await Event.find({
+      business: business._id,
+      status: 'Published',
+    })
+      .sort({ eventStart: 1 })
+      .limit(50)
+      .lean();
+
     res.json({
-      ...business.toObject(),
-      isFollowing: req.userId ? (business.followers || []).some((id) => String(id) === String(req.userId)) : false,
+      business: {
+        ...business.toObject(),
+        isFollowing: req.userId
+          ? (business.followers || []).some((id) => String(id) === String(req.userId))
+          : false,
+      },
+      events,
+      isFollowing: req.userId
+        ? (business.followers || []).some((id) => String(id) === String(req.userId))
+        : false,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getBusinessJobs = async (req, res) => {
+  try {
+    const bizId = req.params.id;
+    if (!mongoose.Types.ObjectId.isValid(bizId)) {
+      return res.status(400).json({ error: 'Invalid business id' });
+    }
+    const jobs = await Job.find({ business: bizId, status: 'Open' })
+      .populate('business', 'brandName legalName logoUrl')
+      .sort({ createdAt: -1 })
+      .limit(50);
+    return res.json(jobs);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
   }
 };
 

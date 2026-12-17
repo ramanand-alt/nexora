@@ -4,7 +4,7 @@ const router = express.Router();
 const multer = require('multer');
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024 }, // FIX: 10MB cap
+  limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     const ok = /^(image|video)\//.test(file.mimetype) || file.mimetype === 'application/pdf';
     cb(ok ? null : new Error('Unsupported file type'), ok);
@@ -51,6 +51,7 @@ router.post('/follow/:id', requireAuth, socialController.toggleFollow);
 router.get('/businesses', optionalAuth, socialController.getBusinesses);
 router.get('/business/:id/profile', optionalAuth, socialController.getBusinessProfile);
 router.get('/business/:id/posts', optionalAuth, socialController.getBusinessPosts);
+router.get('/business/:id/jobs', optionalAuth, socialController.getBusinessJobs);
 router.post('/business/:id/follow', requireAuth, socialController.toggleBusinessFollow);
 router.get('/user/:id', optionalAuth, socialController.getUserProfile);
 router.get('/suggestions', requireAuth, socialController.getSuggestions);
@@ -71,7 +72,7 @@ router.put('/business/applications/:id', requireAuth, businessController.updateA
 
 // ---- jobs ----
 router.get('/jobs', optionalAuth, socialController.getAllJobs);
-router.get('/jobs/:id', optionalAuth, socialController.getJobDetails); // only once
+router.get('/jobs/:id', optionalAuth, socialController.getJobDetails);
 router.post('/jobs/:jobId/apply', requireAuth, socialController.submitApplication);
 router.put('/jobs/:id/like', requireAuth, socialController.toggleJobLike);
 router.put('/jobs/:id/save', requireAuth, socialController.toggleJobSave);
