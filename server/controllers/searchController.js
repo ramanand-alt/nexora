@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const Business = require('../models/Business');
 const Event = require('../models/Event');
+const { getBlockSets, getHiddenUserIds } = require('../utils/blocks');
 
 const escapeRegex = (value) =>
   String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -11,11 +12,16 @@ exports.unifiedSearch = async (req, res) => {
     if (!query) return res.json({ users: [], companies: [], events: [] });
 
     const rx = { $regex: escapeRegex(query), $options: 'i' };
+    const blockSets = await getBlockSets(req.userId);
+    const userFilter = {
+      _id: { $nin: [...getHiddenUserIds(blockSets)] },
+      isBlocked: { $ne: true },
+      isDeactivated: { $ne: true },
+      $or: [{ name: rx }, { occupation: rx }, { skills: rx }],
+    };
+
     const [users, companies, events] = await Promise.all([
-      User.find({
-        isBlocked: { $ne: true },
-        $or: [{ name: rx }, { occupation: rx }, { skills: rx }],
-      })
+      User.find(userFilter)
         .select('name occupation profileImageUrl company')
         .limit(10)
         .lean(),

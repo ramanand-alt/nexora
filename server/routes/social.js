@@ -57,6 +57,9 @@ router.get('/network', requireAuth, socialController.getNetwork);
 router.get('/notifications', requireAuth, socialController.getNotifications);
 router.put('/notifications/read', requireAuth, socialController.markNotificationsRead);
 router.put('/settings', requireAuth, socialController.updateSettings);
+router.get('/blocked', requireAuth, socialController.getBlockedUsers);
+router.post('/block/:id', requireAuth, socialController.blockUser);
+router.delete('/block/:id', requireAuth, socialController.unblockUser);
 
 // ---- business ----
 router.post('/business/register', requireAuth, socialController.registerBusiness);

@@ -3,6 +3,7 @@ const Conversation = require('../models/Conversation');
 const Message = require('../models/Message');
 const User = require('../models/User');
 const { emitNewMessage } = require('../socket');
+const { getBlockSets, isBlockedBetween } = require('../utils/blocks');
 
 // Helper — get or create the conversation between the current user and target
 async function getOrCreateConversation(currentUserId, otherUserId) {
@@ -22,6 +23,42 @@ async function getOrCreateConversation(currentUserId, otherUserId) {
     ],
   });
   return convo;
+}
+
+async function getMessagingAccess(senderId, recipientId) {
+  const [sender, recipient] = await Promise.all([
+    User.findById(senderId).select('blockedUsers'),
+    User.findById(recipientId).select(
+      'name profileImageUrl occupation email blockedUsers following isBlocked isDeactivated settings.privacy.whoCanMessage'
+    ),
+  ]);
+  if (!sender) return { status: 401, error: 'Your account was not found' };
+  if (!recipient || recipient.isDeactivated || recipient.isBlocked) {
+    return { status: 404, error: 'User not found' };
+  }
+
+  const senderBlockedRecipient = (sender.blockedUsers || []).some(
+    (id) => String(id) === String(recipientId)
+  );
+  const recipientBlockedSender = (recipient.blockedUsers || []).some(
+    (id) => String(id) === String(senderId)
+  );
+  if (senderBlockedRecipient || recipientBlockedSender) {
+    return { status: 403, error: 'Messaging is unavailable for this conversation' };
+  }
+
+  const policy = recipient.settings?.privacy?.whoCanMessage || 'everyone';
+  if (policy === 'nobody') {
+    return { status: 403, error: 'This user is not accepting messages' };
+  }
+  if (
+    policy === 'followers' &&
+    !(recipient.following || []).some((id) => String(id) === String(senderId))
+  ) {
+    return { status: 403, error: 'This user only accepts messages from people they follow' };
+  }
+
+  return { recipient };
 }
 
 // GET /api/chat/conversations?tab=all|unread|starred
@@ -60,9 +97,18 @@ exports.getConversations = async (req, res) => {
       };
     });
 
-    let filtered = shaped;
-    if (tab === 'unread') filtered = shaped.filter((c) => c.unreadCount > 0);
-    if (tab === 'starred') filtered = shaped.filter((c) => c.starred);
+    const blockSets = await getBlockSets(currentUserId);
+    let filtered = shaped.filter(
+      (conversation) =>
+        conversation.other &&
+        !isBlockedBetween(
+          blockSets.blockedByMe,
+          blockSets.blockedMe,
+          conversation.other._id
+        )
+    );
+    if (tab === 'unread') filtered = filtered.filter((c) => c.unreadCount > 0);
+    if (tab === 'starred') filtered = filtered.filter((c) => c.starred);
 
     res.status(200).json(filtered);
   } catch (err) {
@@ -83,10 +129,15 @@ exports.getMessages = async (req, res) => {
       return res.status(400).json({ error: 'Cannot chat with yourself' });
     }
 
-    const otherUser = await User.findById(userId).select(
-      'name profileImageUrl occupation email'
-    );
-    if (!otherUser) return res.status(404).json({ error: 'User not found' });
+    const access = await getMessagingAccess(currentUserId, userId);
+    if (access.error) return res.status(access.status).json({ error: access.error });
+    const otherUser = {
+      _id: access.recipient._id,
+      name: access.recipient.name,
+      profileImageUrl: access.recipient.profileImageUrl,
+      occupation: access.recipient.occupation,
+      email: access.recipient.email,
+    };
 
     const convo = await getOrCreateConversation(currentUserId, userId);
 
@@ -129,9 +180,15 @@ exports.sendMessage = async (req, res) => {
     if (!mongoose.Types.ObjectId.isValid(userId)) {
       return res.status(400).json({ error: 'Invalid user id' });
     }
+    if (String(userId) === String(currentUserId)) {
+      return res.status(400).json({ error: 'Cannot chat with yourself' });
+    }
     if (!text || !text.trim()) {
       return res.status(400).json({ error: 'Message text required' });
     }
+
+    const access = await getMessagingAccess(currentUserId, userId);
+    if (access.error) return res.status(access.status).json({ error: access.error });
 
     const convo = await getOrCreateConversation(currentUserId, userId);
     const msg = await Message.create({
@@ -203,14 +260,24 @@ exports.searchCompanions = async (req, res) => {
 
     const me = await User.findById(currentUserId).select('followers following');
     if (!me) return res.status(404).json({ error: 'User not found' });
+    const blockSets = await getBlockSets(currentUserId);
 
     // Companions = mutual follow
     const followingSet = new Set((me.following || []).map(String));
     const companionIds = (me.followers || [])
       .map(String)
-      .filter((id) => followingSet.has(id));
+      .filter(
+        (id) =>
+          followingSet.has(id) &&
+          !isBlockedBetween(blockSets.blockedByMe, blockSets.blockedMe, id)
+      );
 
-    const filter = { _id: { $in: companionIds } };
+    const filter = {
+      _id: { $in: companionIds },
+      blockedUsers: { $ne: currentUserId },
+      isBlocked: { $ne: true },
+      isDeactivated: { $ne: true },
+    };
     if (q) filter.name = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
 
     const users = await User.find(filter)

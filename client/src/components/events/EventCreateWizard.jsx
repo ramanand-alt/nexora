@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { X, ChevronLeft, ChevronRight, CalendarDays } from 'lucide-react';
-import { api } from '../../lib/api';
+import { useEffect, useState } from 'react';
+import { X, ChevronLeft, ChevronRight, CalendarDays, Image as ImageIcon, Loader2, Upload } from 'lucide-react';
+import { api, uploadImage } from '../../lib/api';
+import ImageCropperModal from './ImageCropperModal';
 
 const eventTypes = ['Hackathon', 'Exhibition', 'Seminar', 'Workshop', 'Conference', 'Competition', 'Webinar', 'Meetup', 'Festival', 'Other'];
 
@@ -27,6 +28,8 @@ const initialData = {
   maxParticipants: '',
   minAge: '',
   eligibilityCriteria: '',
+  registrationFormFields: [],
+  requiredDocuments: [],
   isFree: true,
   ticketTypes: [],
   typeSpecific: {},
@@ -43,9 +46,76 @@ export default function EventCreateWizard({ onClose, onCreated }) {
   const [data, setData] = useState(initialData);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [cropSrc, setCropSrc] = useState(null);
+  const [bannerUploading, setBannerUploading] = useState(false);
+  const [configErrors, setConfigErrors] = useState({});
 
   const set = (key, value) => setData((prev) => ({ ...prev, [key]: value }));
+  useEffect(() => {
+    if (!cropSrc) return undefined;
+    return () => URL.revokeObjectURL(cropSrc);
+  }, [cropSrc]);
+
+  const updateJsonArray = (key, value) => {
+    set(`${key}Text`, value);
+    if (!value.trim()) {
+      set(key, []);
+      setConfigErrors((previous) => {
+        const next = { ...previous };
+        delete next[key];
+        return next;
+      });
+      return;
+    }
+    try {
+      const parsed = JSON.parse(value);
+      if (!Array.isArray(parsed)) throw new Error('Value must be a JSON array');
+      set(key, parsed);
+      setConfigErrors((previous) => {
+        const next = { ...previous };
+        delete next[key];
+        return next;
+      });
+    } catch {
+      setConfigErrors((previous) => ({ ...previous, [key]: 'Enter a valid JSON array.' }));
+    }
+  };
+
+  const handleBannerFile = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setError('Banner images must be under 10 MB.');
+      return;
+    }
+    setError('');
+    setCropSrc(URL.createObjectURL(file));
+  };
+
+  const handleCropConfirm = async (file) => {
+    setBannerUploading(true);
+    try {
+      const bannerUrl = await uploadImage(file, token, 'nexora_events');
+      set('bannerUrl', bannerUrl);
+      setCropSrc(null);
+    } catch (err) {
+      setError(err.message || 'Banner upload failed.');
+      throw err;
+    } finally {
+      setBannerUploading(false);
+    }
+  };
+
   const submit = async (status = 'Draft') => {
+    if (Object.keys(configErrors).length) {
+      setError('Fix the invalid registration form or document configuration before continuing.');
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -77,7 +147,31 @@ export default function EventCreateWizard({ onClose, onCreated }) {
     <div key="basic" className="space-y-3">
       <input className={inputClass} placeholder="Event title" value={data.title} onChange={(e) => set('title', e.target.value)} />
       <textarea className={`${inputClass} min-h-28`} placeholder="Description" value={data.description} onChange={(e) => set('description', e.target.value)} />
-      <input className={inputClass} placeholder="Banner image URL" value={data.bannerUrl} onChange={(e) => set('bannerUrl', e.target.value)} />
+      <div>
+        <span className="mb-1.5 block text-xs font-bold text-gray-600">Event banner</span>
+        {data.bannerUrl ? (
+          <div className="relative">
+            <img src={data.bannerUrl} alt="Event banner preview" className="h-40 w-full rounded-xl border border-gray-200 object-cover" />
+            <label className="absolute bottom-2 right-2 flex cursor-pointer items-center gap-1 rounded-lg border border-gray-200 bg-white/90 px-3 py-1.5 text-xs font-bold">
+              <Upload size={12} /> Change
+              <input type="file" accept="image/*" className="hidden" onChange={handleBannerFile} disabled={bannerUploading} />
+            </label>
+          </div>
+        ) : (
+          <label className="flex h-40 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-300 hover:bg-gray-50">
+            {bannerUploading ? (
+              <Loader2 className="mb-1 animate-spin text-[#00A3FF]" size={24} />
+            ) : (
+              <>
+                <ImageIcon className="mb-1 text-gray-400" size={24} />
+                <span className="text-xs font-bold text-gray-600">Upload banner image</span>
+                <span className="text-[10px] text-gray-400">JPG/PNG, up to 10 MB</span>
+              </>
+            )}
+            <input type="file" accept="image/*" className="hidden" onChange={handleBannerFile} disabled={bannerUploading} />
+          </label>
+        )}
+      </div>
       <input className={inputClass} placeholder="Category" value={data.category} onChange={(e) => set('category', e.target.value)} />
       <input className={inputClass} placeholder="Tags (comma separated)" value={data.tags} onChange={(e) => set('tags', e.target.value)} />
     </div>,
@@ -133,10 +227,30 @@ export default function EventCreateWizard({ onClose, onCreated }) {
       }} />
     </div>,
     <div key="documents" className="space-y-3">
-      <textarea className={`${inputClass} min-h-28`} placeholder='Required documents JSON: [{"label":"Portfolio","required":true}]' value={data.requiredDocumentsText || ''} onChange={(e) => {
-        set('requiredDocumentsText', e.target.value);
-        try { set('requiredDocuments', JSON.parse(e.target.value)); } catch { set('requiredDocuments', []); }
-      }} />
+      <label className="block text-xs font-bold text-gray-600">
+        Registration form fields (JSON)
+        <textarea
+          className={`${inputClass} min-h-28 mt-1 font-normal`}
+          placeholder='[{"label":"Portfolio URL","type":"url","required":true},{"label":"Experience","type":"select","options":["Beginner","Advanced"],"required":true}]'
+          value={data.registrationFormFieldsText || ''}
+          onChange={(event) => updateJsonArray('registrationFormFields', event.target.value)}
+        />
+        {configErrors.registrationFormFields && (
+          <span className="mt-1 block text-red-600">{configErrors.registrationFormFields}</span>
+        )}
+      </label>
+      <label className="block text-xs font-bold text-gray-600">
+        Required documents (JSON)
+        <textarea
+          className={`${inputClass} min-h-28 mt-1 font-normal`}
+          placeholder='[{"label":"Portfolio","required":true}]'
+          value={data.requiredDocumentsText || ''}
+          onChange={(event) => updateJsonArray('requiredDocuments', event.target.value)}
+        />
+        {configErrors.requiredDocuments && (
+          <span className="mt-1 block text-red-600">{configErrors.requiredDocuments}</span>
+        )}
+      </label>
     </div>,
     <div key="contact" className="space-y-3">
       <input className={inputClass} placeholder="Contact person" value={data.contactPerson} onChange={(e) => set('contactPerson', e.target.value)} />
@@ -169,6 +283,13 @@ export default function EventCreateWizard({ onClose, onCreated }) {
           )}
         </div>
       </div>
+      {cropSrc && (
+        <ImageCropperModal
+          imageSrc={cropSrc}
+          onCancel={() => setCropSrc(null)}
+          onConfirm={handleCropConfirm}
+        />
+      )}
     </div>
   );
 }

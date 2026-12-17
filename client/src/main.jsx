@@ -4,6 +4,9 @@ import ReactDOM from 'react-dom/client';
 
 import App from './App.jsx';
 import './index.css';
+import { applyTheme } from './lib/theme.js';
+
+applyTheme(localStorage.getItem('nexora_theme') || 'system');
 
 // Register Nexora PWA Service Worker
 const registerNexoraServiceWorker = () => {

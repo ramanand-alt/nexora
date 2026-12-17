@@ -19,6 +19,8 @@ const userSchema = new mongoose.Schema(
     isVerified: { type: Boolean, default: false },
     isAdmin: { type: Boolean, default: false },
     isBlocked: { type: Boolean, default: false },
+    isDeactivated: { type: Boolean, default: false },
+    deactivatedAt: { type: Date },
     coins: { type: Number, default: 0 },
 
     // --- NEW FIELDS ---
@@ -35,6 +37,7 @@ const userSchema = new mongoose.Schema(
 
     followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     following: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    blockedUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     notifications: [{
   type: {
     type: String,
@@ -57,7 +60,18 @@ const userSchema = new mongoose.Schema(
         comments: { type: Boolean, default: true },
         shares: { type: Boolean, default: true },
         newFollowers: { type: Boolean, default: true },
-      }
+        events: { type: Boolean, default: true },
+      },
+      privacy: {
+        whoCanMessage: {
+          type: String,
+          enum: ['everyone', 'followers', 'nobody'],
+          default: 'everyone',
+        },
+      },
+      display: {
+        theme: { type: String, enum: ['light', 'dark', 'system'], default: 'system' },
+      },
     }
   },
   { timestamps: true }

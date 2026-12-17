@@ -4,6 +4,7 @@ const EventScore = require('../models/EventScore');
 const Business = require('../models/Business');
 const User = require('../models/User');
 const { includesId } = require('../utils/arrayHelpers');
+const { pushNotification } = require('../utils/notify');
 
 const ALLOWED_FIELDS = [
   'eventType', 'title', 'description', 'bannerUrl', 'category', 'tags',
@@ -23,6 +24,48 @@ function pick(payload) {
   return result;
 }
 
+function validateRegistrationConfiguration(payload) {
+  const fieldTypes = new Set(['text', 'email', 'number', 'date', 'url', 'tel', 'textarea', 'select', 'checkbox']);
+  if (payload.registrationFormFields !== undefined) {
+    if (!Array.isArray(payload.registrationFormFields)) return 'Registration form fields must be an array';
+    const labels = new Set();
+    for (const field of payload.registrationFormFields) {
+      if (!field || typeof field.label !== 'string' || !field.label.trim()) {
+        return 'Each registration field needs a label';
+      }
+      if (labels.has(field.label.trim())) return 'Registration field labels must be unique';
+      labels.add(field.label.trim());
+      if (field.type && !fieldTypes.has(field.type)) return `Unsupported registration field type: ${field.type}`;
+      if (field.required !== undefined && typeof field.required !== 'boolean') {
+        return `The required setting for ${field.label} must be true or false`;
+      }
+      if (field.type === 'select' && (
+        !Array.isArray(field.options) ||
+        field.options.length === 0 ||
+        field.options.some((option) => typeof option !== 'string' || !option.trim())
+      )) {
+        return `Select field ${field.label} needs at least one valid option`;
+      }
+    }
+  }
+
+  if (payload.requiredDocuments !== undefined) {
+    if (!Array.isArray(payload.requiredDocuments)) return 'Required documents must be an array';
+    const labels = new Set();
+    for (const document of payload.requiredDocuments) {
+      if (!document || typeof document.label !== 'string' || !document.label.trim()) {
+        return 'Each required document needs a label';
+      }
+      if (labels.has(document.label.trim())) return 'Document labels must be unique';
+      labels.add(document.label.trim());
+      if (document.required !== undefined && typeof document.required !== 'boolean') {
+        return `The required setting for ${document.label} must be true or false`;
+      }
+    }
+  }
+  return '';
+}
+
 async function ownedBusiness(userId) {
   return Business.findOne({ owner: userId }).select('_id owner followers brandName');
 }
@@ -32,6 +75,8 @@ exports.createEvent = async (req, res) => {
     const business = await ownedBusiness(req.userId);
     if (!business) return res.status(403).json({ error: 'You must register a business first' });
     const payload = pick(req.body);
+    const configurationError = validateRegistrationConfiguration(payload);
+    if (configurationError) return res.status(400).json({ error: configurationError });
     if (!payload.eventType || !payload.title || !payload.description || !payload.eventStart || !payload.eventEnd || !payload.mode) {
       return res.status(400).json({ error: 'Missing required event fields' });
     }
@@ -55,7 +100,10 @@ exports.updateEvent = async (req, res) => {
     if (!business) return res.status(403).json({ error: 'No business' });
     const event = await Event.findOne({ _id: req.params.id, business: business._id });
     if (!event) return res.status(404).json({ error: 'Event not found or not yours' });
-    Object.assign(event, pick(req.body));
+    const payload = pick(req.body);
+    const configurationError = validateRegistrationConfiguration(payload);
+    if (configurationError) return res.status(400).json({ error: configurationError });
+    Object.assign(event, payload);
     if (req.body.status && ['Draft', 'PendingReview', 'Published', 'Ongoing', 'Completed', 'Cancelled'].includes(req.body.status)) {
       event.status = req.body.status;
       if (req.body.status === 'Published' && !event.publishedAt) event.publishedAt = new Date();
@@ -109,7 +157,11 @@ exports.getPublicEvents = async (req, res) => {
       .populate('business', 'brandName legalName logoUrl')
       .sort({ eventStart: 1 })
       .limit(100);
-    res.json(events);
+    res.json(events.map((event) => {
+      const data = event.toObject();
+      delete data.meetingLink;
+      return data;
+    }));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -143,18 +195,75 @@ exports.registerForEvent = async (req, res) => {
     const event = await Event.findById(req.params.id);
     if (!event) return res.status(404).json({ error: 'Event not found' });
     if (!['Published', 'Ongoing'].includes(event.status)) return res.status(400).json({ error: 'Event is not open for registration' });
+    if (event.registrationStart && new Date() < event.registrationStart) return res.status(400).json({ error: 'Registration has not opened yet' });
     if (event.registrationDeadline && new Date() > event.registrationDeadline) return res.status(400).json({ error: 'Registration deadline passed' });
+
     const existing = await EventRegistration.findOne({ event: event._id, user: req.userId });
     if (existing) return res.status(409).json({ error: 'Already registered' });
-    const count = await EventRegistration.countDocuments({ event: event._id, status: { $ne: 'Cancelled' } });
+
+    const formAnswers = req.body.formAnswers && typeof req.body.formAnswers === 'object' && !Array.isArray(req.body.formAnswers)
+      ? req.body.formAnswers
+      : {};
+    const validatedAnswers = {};
+    for (const field of event.registrationFormFields || []) {
+      const answer = formAnswers[field.label];
+      if (answer !== undefined && answer !== null && typeof answer !== 'string' && typeof answer !== 'number' && typeof answer !== 'boolean') {
+        return res.status(400).json({ error: `Invalid answer for ${field.label}` });
+      }
+      if (
+        answer != null &&
+        ((field.type === 'checkbox' && typeof answer !== 'boolean') ||
+          (field.type !== 'checkbox' && typeof answer === 'boolean'))
+      ) {
+        return res.status(400).json({ error: `Invalid answer for ${field.label}` });
+      }
+      const missingAnswer = field.type === 'checkbox'
+        ? answer !== true
+        : answer == null || (typeof answer === 'string' && !answer.trim());
+      if (field.required && missingAnswer) {
+        return res.status(400).json({ error: `${field.label} is required` });
+      }
+      if (field.type === 'number' && answer != null && answer !== '' && !Number.isFinite(Number(answer))) {
+        return res.status(400).json({ error: `${field.label} must be a number` });
+      }
+      if (field.type === 'select' && answer != null && answer !== '' && !field.options?.includes(String(answer))) {
+        return res.status(400).json({ error: `Invalid option for ${field.label}` });
+      }
+      if (answer !== undefined) validatedAnswers[field.label] = answer;
+    }
+
+    const suppliedDocuments = Array.isArray(req.body.documents) ? req.body.documents : [];
+    const documents = [];
+    for (const document of event.requiredDocuments || []) {
+      const supplied = suppliedDocuments.find(
+        (item) => item?.label === document.label && typeof item.url === 'string' && item.url.trim()
+      );
+      if (document.required && !supplied) {
+        return res.status(400).json({ error: `${document.label} document is required` });
+      }
+      if (supplied) documents.push({ label: document.label, url: supplied.url.trim() });
+    }
+
+    if (event.participationType === 'Team' && !String(req.body.teamName || '').trim()) {
+      return res.status(400).json({ error: 'Team name is required' });
+    }
+    if (!event.isFree && event.ticketTypes?.length) {
+      const ticketExists = event.ticketTypes.some((ticket) => ticket.name === req.body.ticketType);
+      if (!ticketExists) return res.status(400).json({ error: 'Please select a valid ticket type' });
+    }
+
+    const count = await EventRegistration.countDocuments({
+      event: event._id,
+      status: { $in: ['Approved', 'Pending'] },
+    });
     if (event.maxParticipants && count >= event.maxParticipants) return res.status(409).json({ error: 'Event is full' });
     const registration = await EventRegistration.create({
       event: event._id,
       user: req.userId,
-      teamName: req.body.teamName,
+      teamName: event.participationType === 'Team' ? req.body.teamName.trim() : undefined,
       teamMembers: req.body.teamMembers || [],
-      formAnswers: req.body.formAnswers || {},
-      documents: req.body.documents || [],
+      formAnswers: validatedAnswers,
+      documents,
       ticketType: req.body.ticketType,
       paymentStatus: event.isFree ? 'NotRequired' : 'Pending',
       status: event.registrationMode === 'Open' ? 'Approved' : 'Pending',
@@ -235,18 +344,14 @@ exports.inviteJudge = async (req, res) => {
     }
     event.judges.push({ user: req.params.judgeId, status: 'Invited', invitedAt: new Date() });
     await event.save();
-    await User.findByIdAndUpdate(req.params.judgeId, {
-      $push: { notifications: {
-        type: 'event_judge_invite',
-        sender: req.userId,
-        message: `You have been invited to judge "${event.title}".`,
-        targetType: 'event',
-        targetId: event._id,
-        eventId: event._id,
-        isRead: false,
-        createdAt: new Date(),
-      } },
-    });
+    await pushNotification(req.params.judgeId, {
+      type: 'event_judge_invite',
+      sender: req.userId,
+      message: `You have been invited to judge "${event.title}".`,
+      targetType: 'event',
+      targetId: event._id,
+      eventId: event._id,
+    }, 'events');
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -265,18 +370,14 @@ exports.respondToJudgeInvite = async (req, res) => {
     await event.save();
     const business = await Business.findById(event.business).select('owner');
     if (business?.owner) {
-      await User.findByIdAndUpdate(business.owner, {
-        $push: { notifications: {
-          type: entry.status === 'Accepted' ? 'event_judge_accepted' : 'event_judge_declined',
-          sender: req.userId,
-          message: `${entry.status === 'Accepted' ? 'accepted' : 'declined'} your judge invitation for "${event.title}".`,
-          targetType: 'event',
-          targetId: event._id,
-          eventId: event._id,
-          isRead: false,
-          createdAt: new Date(),
-        } },
-      });
+      await pushNotification(business.owner, {
+        type: entry.status === 'Accepted' ? 'event_judge_accepted' : 'event_judge_declined',
+        sender: req.userId,
+        message: `${entry.status === 'Accepted' ? 'accepted' : 'declined'} your judge invitation for "${event.title}".`,
+        targetType: 'event',
+        targetId: event._id,
+        eventId: event._id,
+      }, 'events');
     }
     res.json({ success: true, status: entry.status });
   } catch (err) {
@@ -351,9 +452,16 @@ exports.publishResults = async (req, res) => {
     );
     if (!event) return res.status(404).json({ error: 'Event not found or not yours' });
     const registrations = await EventRegistration.find({ event: event._id, status: 'Approved' }).select('user');
-    await User.updateMany(
-      { _id: { $in: registrations.map((item) => item.user) } },
-      { $push: { notifications: {
+    const recipientIds = registrations.map((item) => item.user);
+    if (recipientIds.length) {
+      await User.updateMany(
+        {
+          _id: { $in: recipientIds },
+          isBlocked: { $ne: true },
+          isDeactivated: { $ne: true },
+          'settings.notifications.events': { $ne: false },
+        },
+        { $push: { notifications: {
         type: 'event_result',
         sender: req.userId,
         message: `Results are published for "${event.title}".`,
@@ -362,8 +470,9 @@ exports.publishResults = async (req, res) => {
         eventId: event._id,
         isRead: false,
         createdAt: new Date(),
-      } } },
-    );
+        } } },
+      );
+    }
     res.json(event);
   } catch (err) {
     res.status(500).json({ error: err.message });

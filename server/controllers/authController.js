@@ -6,6 +6,8 @@ const { randomBytes, randomInt } = require('crypto');
 const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const OTP = require('../models/OTP');
+const { pushNotification } = require('../utils/notify');
+const { getBlockSets, getHiddenUserIds } = require('../utils/blocks');
 
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID?.trim());
 const OTP_TTL_MS = 10 * 60 * 1000;
@@ -183,20 +185,18 @@ exports.signup = async (req, res) => {
 
     const submittedReferralCode = String(body.referralCode || '').trim().toUpperCase();
     if (submittedReferralCode) {
-      await User.findOneAndUpdate(
+      const referrer = await User.findOneAndUpdate(
         { referralCode: submittedReferralCode },
-        {
-          $inc: { coins: 5 },
-          $push: {
-            notifications: {
-              type: 'suggestion',
-              sender: user._id,
-              message: `You earned 5 coins for referring ${user.name}!`,
-              isRead: false,
-            },
-          },
-        }
-      );
+        { $inc: { coins: 5 } },
+        { new: true }
+      ).select('_id');
+      if (referrer) {
+        await pushNotification(referrer._id, {
+          type: 'suggestion',
+          sender: user._id,
+          message: `You earned 5 coins for referring ${user.name}!`,
+        }, 'suggestions');
+      }
     }
 
     return res.status(201).json({
@@ -237,6 +237,9 @@ exports.login = async (req, res) => {
     }
     const user = await User.findOne({ email: String(email).toLowerCase() }).select('+password');
     if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+    if (user.isBlocked || user.isDeactivated) {
+      return res.status(403).json({ error: 'This account is currently unavailable' });
+    }
     const ok = await bcrypt.compare(password, user.password);
     if (!ok) return res.status(401).json({ error: 'Invalid credentials' });
 
@@ -316,6 +319,9 @@ exports.googleLogin = async (req, res) => {
     if (!user) user = await User.findOne({ email });
 
     if (user) {
+      if (user.isBlocked || user.isDeactivated) {
+        return res.status(403).json({ error: 'This account is currently unavailable' });
+      }
       if (user.googleId && user.googleId !== googleId) {
         return res.status(409).json({ error: 'This email is linked to another Google account' });
       }
@@ -440,7 +446,14 @@ exports.searchUsers = async (req, res) => {
   try {
     const q = String(req.query.q || '').trim();
     if (!q) return res.status(200).json({ users: [] });
-    const users = await User.find({ name: { $regex: q, $options: 'i' } })
+    const blockSets = await getBlockSets(req.userId);
+    const excludedIds = [...getHiddenUserIds(blockSets), String(req.userId)];
+    const users = await User.find({
+      _id: { $nin: excludedIds },
+      isBlocked: { $ne: true },
+      isDeactivated: { $ne: true },
+      name: { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' },
+    })
       .select('name occupation profileImageUrl company')
       .limit(10);
     return res.status(200).json({ users });
@@ -492,3 +505,57 @@ exports.updateProfile = async (req, res) => {
 
 // NOTE: getUserProfile in authController is DELETED — use socialController.getUserProfile.
 // Removes the unauthenticated /api/auth/user/:id route that leaked user data.
+
+exports.changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body || {};
+    if (
+      typeof currentPassword !== 'string' ||
+      typeof newPassword !== 'string' ||
+      !currentPassword ||
+      newPassword.length < 6 ||
+      newPassword.length > 128
+    ) {
+      return res.status(400).json({ error: 'Current password and a new password (6–128 characters) are required' });
+    }
+
+    const user = await User.findById(req.userId).select('+password');
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (!(await bcrypt.compare(currentPassword, user.password))) {
+      return res.status(401).json({ error: 'Current password is incorrect' });
+    }
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ error: 'Choose a different new password' });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+    await user.save();
+    return res.status(200).json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+exports.deactivateAccount = async (req, res) => {
+  try {
+    const user = await User.findByIdAndUpdate(
+      req.userId,
+      { $set: { isDeactivated: true, deactivatedAt: new Date() } },
+      { new: true }
+    ).select('_id');
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    return res.status(200).json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+exports.deleteAccount = async (req, res) => {
+  try {
+    const user = await User.findByIdAndDelete(req.userId).select('_id');
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    return res.status(200).json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { api } from '../lib/api';
+import { applyTheme } from '../lib/theme';
 
 const AuthContext = createContext(null);
 const TOKEN_KEY = 'nexora_token';
@@ -31,6 +32,7 @@ export function AuthProvider({ children }) {
       .then(({ user }) => {
         setUser(user);
         localStorage.setItem(USER_KEY, JSON.stringify(user));
+        applyTheme(user.settings?.display?.theme || localStorage.getItem('nexora_theme') || 'system');
       })
       .catch(() => {
         localStorage.removeItem(TOKEN_KEY);
@@ -45,6 +47,7 @@ export function AuthProvider({ children }) {
     const { token, user } = await api.login({ email, password });
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
+    applyTheme(user.settings?.display?.theme || 'system');
     setToken(token);
     setUser(user);
     return user;
@@ -54,6 +57,7 @@ export function AuthProvider({ children }) {
     const { token, user } = await api.signup(payload);
     localStorage.setItem(TOKEN_KEY, token);
     localStorage.setItem(USER_KEY, JSON.stringify(user));
+    applyTheme(user.settings?.display?.theme || 'system');
     setToken(token);
     setUser(user);
     return user;
@@ -67,6 +71,7 @@ export function AuthProvider({ children }) {
     };
     localStorage.setItem(TOKEN_KEY, result.token);
     localStorage.setItem(USER_KEY, JSON.stringify(authenticatedUser));
+    applyTheme(authenticatedUser.settings?.display?.theme || 'system');
     setToken(result.token);
     setUser(authenticatedUser);
     return { ...result, user: authenticatedUser };

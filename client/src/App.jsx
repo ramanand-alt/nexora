@@ -18,6 +18,13 @@ const Discover      = lazy(() => import('./pages/Discover'));
 const Profile       = lazy(() => import('./pages/Profile'));
 const ProfileView   = lazy(() => import('./pages/ProfileView'));
 const Settings      = lazy(() => import('./pages/Settings'));
+const NotificationSettings = lazy(() => import('./pages/settings/NotificationSettings'));
+const AccountSettings = lazy(() => import('./pages/settings/AccountSettings'));
+const BlockedAccounts = lazy(() => import('./pages/settings/BlockedAccounts'));
+const MessagingSettings = lazy(() => import('./pages/settings/MessagingSettings'));
+const DisplaySettings = lazy(() => import('./pages/settings/DisplaySettings'));
+const HelpSupport = lazy(() => import('./pages/settings/HelpSupport'));
+const PolicySettings = lazy(() => import('./pages/settings/PolicySettings'));
 const Network       = lazy(() => import('./pages/Network'));
 const Messages      = lazy(() => import('./pages/Messages'));
 const ChatDetail    = lazy(() => import('./pages/ChatDetail'));
@@ -78,6 +85,14 @@ function AppRoutes() {
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/business" element={<Business />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/notifications" element={<NotificationSettings />} />
+          <Route path="/settings/account" element={<AccountSettings />} />
+          <Route path="/settings/blocked" element={<BlockedAccounts />} />
+          <Route path="/settings/messaging" element={<MessagingSettings />} />
+          <Route path="/settings/display" element={<DisplaySettings />} />
+          <Route path="/settings/help" element={<HelpSupport />} />
+          <Route path="/settings/terms" element={<PolicySettings />} />
+          <Route path="/settings/privacy" element={<PolicySettings />} />
           <Route path="/network" element={<Network />} />
           <Route path="/premium" element={<Premium />} />
           <Route path="/profile/:id" element={<ProfileView />} />

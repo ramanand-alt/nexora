@@ -75,6 +75,15 @@ getMySavedPosts: (token) =>
       token,
     }),
   updateSettings: (settings, token) => request('/api/social/settings', { method: 'PUT', body: { settings }, token }),
+  getBlockedUsers: (token) => request('/api/social/blocked', { token }),
+  blockUser: (id, token) => request(`/api/social/block/${id}`, { method: 'POST', token }),
+  unblockUser: (id, token) => request(`/api/social/block/${id}`, { method: 'DELETE', token }),
+  changePassword: (data, token) =>
+    request('/api/auth/change-password', { method: 'PUT', body: data, token }),
+  deactivateAccount: (token) =>
+    request('/api/auth/deactivate', { method: 'POST', token }),
+  deleteAccount: (token) =>
+    request('/api/auth/account', { method: 'DELETE', token }),
   getMyBusiness: (token) => request('/api/social/business/my', { token }),
   registerBusiness: (data, token) => request('/api/social/business/register', { method: 'POST', body: data, token }),
   getBusinessDashboard: (token) => request('/api/social/business/dashboard', { token }),
@@ -165,6 +174,12 @@ getMySavedPosts: (token) =>
     request('/api/social/events/upcoming', { token }),
 
   // Events
+  createEventUploadSignature: (folder, mediaType, token) =>
+    request('/api/social/stories/upload-signature', {
+      method: 'POST',
+      body: { folder, mediaType },
+      token,
+    }),
   getPublicEvents: (params = {}, token) => {
     const query = new URLSearchParams(params).toString();
     return request(`/api/events${query ? `?${query}` : ''}`, { token });
@@ -196,3 +211,40 @@ getMySavedPosts: (token) =>
   toggleBusinessFollow: (id, token) =>
     request(`/api/social/business/${id}/follow`, { method: 'POST', token }),
 };
+
+async function uploadCloudinaryResource(file, token, folder, resourceType) {
+  const mediaType = resourceType === 'raw' ? 'raw' : 'image';
+  const uploadAuth = await api.createEventUploadSignature(folder, mediaType, token);
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('api_key', uploadAuth.apiKey);
+  formData.append('timestamp', String(uploadAuth.timestamp));
+  formData.append('folder', uploadAuth.folder);
+  formData.append('signature', uploadAuth.signature);
+
+  const response = await fetch(
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(uploadAuth.cloudName)}/${resourceType}/upload`,
+    { method: 'POST', body: formData }
+  );
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(result.error?.message || `Cloudinary upload failed (${response.status})`);
+  }
+  if (!result.secure_url) {
+    throw new Error('Cloudinary did not return a file URL');
+  }
+
+  return result.secure_url;
+}
+
+export async function uploadImage(file, token, folder = 'nexora_events') {
+  if (!file?.type?.startsWith('image/')) {
+    throw new Error('Please select an image file');
+  }
+  return uploadCloudinaryResource(file, token, folder, 'image');
+}
+
+export async function uploadEventDocument(file, token) {
+  if (!file) throw new Error('Please select a document');
+  return uploadCloudinaryResource(file, token, 'nexora_event_docs', 'raw');
+}

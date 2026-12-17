@@ -5,7 +5,7 @@ import { motion } from 'framer-motion';
 import {
   Mail, MapPin, Calendar, GraduationCap, Globe, Building2,
   ShieldCheck, Bell, Settings, Code2, ArrowLeft,
-  UserPlus, UserCheck, Users, Loader2,
+  UserPlus, UserCheck, Users, Loader2, ShieldBan,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -39,6 +39,8 @@ export default function ProfileView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [isFollowing, setIsFollowing] = useState(false);
+  const [isBlocked, setIsBlocked] = useState(false);
+  const [blockBusy, setBlockBusy] = useState(false);
   const [relationship, setRelationship] = useState('None');
   const [mutuals, setMutuals] = useState([]);
   const [posts, setPosts] = useState([]);
@@ -52,6 +54,7 @@ export default function ProfileView() {
       const res = await api.getUserById(id, token);
       setProfile(res.user);
       setIsFollowing(!!res.isFollowing);
+      setIsBlocked(!!res.isBlockedByMe);
       setRelationship(res.relationship || 'None');
       setMutuals(res.mutualFriends || []);
       // If backend already returns posts, use them; otherwise fetch separately
@@ -101,6 +104,31 @@ export default function ProfileView() {
     }
   };
 
+  const handleBlockToggle = async () => {
+    if (!isBlocked && !window.confirm(`Block ${profile.name}? They will no longer be able to message you.`)) {
+      return;
+    }
+    setBlockBusy(true);
+    try {
+      if (isBlocked) {
+        await api.unblockUser(id, token);
+        setIsBlocked(false);
+        fetchProfile();
+      } else {
+        await api.blockUser(id, token);
+        setIsBlocked(true);
+        setIsFollowing(false);
+        setRelationship('None');
+        setPosts([]);
+        setMutuals([]);
+      }
+    } catch (err) {
+      alert(err?.message || 'Could not update the block setting');
+    } finally {
+      setBlockBusy(false);
+    }
+  };
+
   const handlePostUpdate = (updated) => {
     setPosts((prev) =>
       prev.map((post) => (post._id === updated._id ? { ...post, ...updated } : post))
@@ -122,6 +150,26 @@ export default function ProfileView() {
     return <div className="min-h-screen flex items-center justify-center text-red-500 font-bold bg-[#F4F7FE]">{error}</div>;
   }
   if (!profile) return null;
+  if (isBlocked) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F4F7FE] p-4">
+        <div className="w-full max-w-sm rounded-2xl border border-gray-100 bg-white p-6 text-center shadow-sm">
+          <ShieldBan size={28} className="mx-auto mb-3 text-[#00A3FF]" />
+          <p className="mb-4 text-sm font-medium text-gray-700">
+            You blocked {profile.name}. Their profile and posts are hidden.
+          </p>
+          <button
+            type="button"
+            onClick={handleBlockToggle}
+            disabled={blockBusy}
+            className="rounded-xl bg-[#00A3FF] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50"
+          >
+            {blockBusy ? 'Updating…' : 'Unblock'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#F4F7FE] pb-20 font-sans">
@@ -176,17 +224,28 @@ export default function ProfileView() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 mt-4">
-            <button
-              onClick={handleFollowToggle}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition ${
-                isFollowing
-                  ? 'bg-white/10 text-white border border-white/20 hover:bg-white/20'
-                  : 'bg-[#00A3FF] text-white shadow-lg hover:bg-blue-600'
-              }`}
-            >
-              {isFollowing ? <><UserCheck size={16} /> Following</> : <><UserPlus size={16} /> Follow</>}
-            </button>
+          <div className="mt-4 flex flex-col gap-3">
+            <div className="flex gap-2">
+              <button
+                onClick={handleFollowToggle}
+                disabled={isBlocked || blockBusy}
+                className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition ${
+                  isFollowing
+                    ? 'bg-white/10 text-white border border-white/20 hover:bg-white/20'
+                    : 'bg-[#00A3FF] text-white shadow-lg hover:bg-blue-600 disabled:opacity-50'
+                }`}
+              >
+                {isFollowing ? <><UserCheck size={16} /> Following</> : <><UserPlus size={16} /> Follow</>}
+              </button>
+              <button
+                type="button"
+                onClick={handleBlockToggle}
+                disabled={blockBusy}
+                className="flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
+              >
+                <ShieldBan size={16} /> {blockBusy ? 'Updating…' : isBlocked ? 'Unblock' : 'Block'}
+              </button>
+            </div>
             <div className="flex justify-center">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#00A3FF] bg-[#00A3FF]/10 px-3 py-1 rounded-full border border-[#00A3FF]/20">
                 {relationship === 'Companion' ? '🤝 Companions'

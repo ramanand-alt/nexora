@@ -29,7 +29,12 @@ const eventSchema = new mongoose.Schema({
   maxParticipants: Number,
   minAge: Number,
   eligibilityCriteria: String,
-  registrationFormFields: [{ label: String, type: String, required: Boolean }],
+  registrationFormFields: [{
+    label: String,
+    type: String,
+    required: Boolean,
+    options: [{ type: String }],
+  }],
   requiredDocuments: [{ label: String, required: Boolean }],
   isFree: { type: Boolean, default: true },
   ticketTypes: [{

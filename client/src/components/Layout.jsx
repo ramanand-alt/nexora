@@ -213,14 +213,7 @@ export default function Layout() {
       {/* ===================== MOBILE BOTTOM TAB BAR ===================== */}
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 pointer-events-none">
         <nav
-          className="pointer-events-auto mx-3 mb-[max(env(safe-area-inset-bottom),12px)] flex items-center justify-around rounded-2xl border border-white/60 px-1.5 py-1.5"
-          style={{
-            background: 'rgba(255,255,255,0.88)',
-            backdropFilter: 'blur(24px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(24px) saturate(180%)',
-            boxShadow:
-              '0 8px 32px rgba(3,26,74,0.14), 0 2px 8px rgba(3,26,74,0.06), inset 0 1px 0 rgba(255,255,255,0.8)',
-          }}
+          className="tabbar pointer-events-auto mx-3 mb-[max(env(safe-area-inset-bottom),12px)] flex items-center justify-around rounded-2xl border border-white/60 px-1.5 py-1.5"
         >
           {MOBILE_TABS.map((item) => {
             const active = isActive(item.path);
@@ -244,8 +237,9 @@ export default function Layout() {
                   />
                 )}
                 <span
-                  className="relative z-10 flex flex-col items-center gap-0.5"
-                  style={{ color: active ? '#ffffff' : '#64748B' }}
+                  className={`relative z-10 flex flex-col items-center gap-0.5 ${
+                    active ? 'text-white' : 'text-[#64748B] dark:text-gray-300'
+                  }`}
                 >
                   <item.icon size={19} strokeWidth={active ? 2.6 : 2} />
                   <span
