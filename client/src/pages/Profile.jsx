@@ -413,7 +413,7 @@ export default function Profile() {
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Full Name</label><p className="text-sm font-medium text-gray-800 mt-1">{profile.name}</p></div>
-                      <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Email Address</label><p className="text-sm font-medium text-gray-800 mt-1 flex items-center gap-1.5 break-all">{profile.email} <ShieldCheck size={14} className="text-green-500 shrink-0" /></p></div>
+                      <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Email Address</label><p className="text-sm font-medium text-gray-800 mt-1 flex items-center gap-1.5 break-all">{profile.email}</p></div>
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Mobile Number</label><p className="text-sm font-medium text-gray-800 mt-1">{profile.mobile || 'Not provided'}</p></div>
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Date of Birth</label><p className="text-sm font-medium text-gray-800 mt-1 flex items-center gap-1.5"><Calendar size={14} className="text-gray-400" /> {profile.dob}</p></div>
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Joined Date</label><p className="text-sm font-medium text-gray-800 mt-1 flex items-center gap-1.5"><Calendar size={14} className="text-gray-400" /> {profile.joinedAt}</p></div>
