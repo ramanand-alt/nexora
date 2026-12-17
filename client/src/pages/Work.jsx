@@ -87,8 +87,8 @@ export default function Work() {
       {/* HEADER */}
       <div className="bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#0055FF] rounded-b-[40px] pt-12 pb-6 px-5 relative overflow-hidden shadow-lg">
         <div className="max-w-6xl mx-auto relative z-10">
-          <h1 className="text-2xl font-bold text-white mb-1">Find Your Dream Opportunity</h1>
-          <p className="text-blue-200 text-sm">Browse jobs, internships and events from top companies.</p>
+          <h1 className="text-2xl font-bold text-white mb-1">Your Dream Opportunity</h1>
+          {/* <p className="text-blue-200 text-sm">Browse jobs, internships and events from top companies.</p> */}
 
           <div className="relative mt-6">
             <div className="absolute inset-y-0 left-4 flex items-center pointer-events-none">

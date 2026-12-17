@@ -15,7 +15,6 @@ import Login from './pages/Login';
 import Signup from './pages/Signup';
 
 // Lazy: everything else becomes its own chunk
-const Home          = lazy(() => import('./pages/Home'));
 const Discover      = lazy(() => import('./pages/Discover'));
 const Profile       = lazy(() => import('./pages/Profile'));
 const ProfileView   = lazy(() => import('./pages/ProfileView'));
@@ -69,7 +68,6 @@ function AppRoutes() {
 
         {/* Public guest-preview routes */}
         <Route element={<Layout />}>
-          <Route path="/home" element={<Home />} />
           <Route path="/discover" element={<Discover />} />
           <Route path="/work" element={<Work />} />
           <Route path="/events" element={<EventList />} />
