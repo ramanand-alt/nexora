@@ -87,6 +87,17 @@ export default function PostCard({
     author && typeof author === 'object'
       ? author._id || author.id
       : author;
+  const business = post.business || null;
+  const isBusinessPost = Boolean(business?._id);
+  const displayName = isBusinessPost
+    ? (business.brandName || business.legalName || 'Business')
+    : (author?.name || 'Unknown User');
+  const displayAvatar = isBusinessPost
+    ? (business.logoUrl || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(displayName)}`)
+    : getUserAvatar(author);
+  const profileLink = isBusinessPost
+    ? `/company/${business._id}`
+    : (author?._id ? `/profile/${author._id}` : null);
   const isOwner = Boolean(
     userId && authorId && String(authorId) === String(userId)
   );
@@ -300,18 +311,23 @@ export default function PostCard({
           className="flex items-center gap-3 cursor-pointer min-w-0"
           onClick={() => {
             if (readOnly) return requireLogin();
-            if (author?._id) navigate(`/profile/${author._id}`);
+            if (profileLink) navigate(profileLink);
           }}
         >
           <img
-            src={getUserAvatar(author)}
-            alt={author?.name || 'Author'}
-            className="w-10 h-10 rounded-full border border-gray-200 object-cover shrink-0"
+            src={displayAvatar}
+            alt={displayName}
+            className={`w-10 h-10 border border-gray-200 object-cover shrink-0 ${isBusinessPost ? 'rounded-xl' : 'rounded-full'}`}
           />
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-gray-900 flex items-center gap-1">
-              <span className="truncate">{author?.name || 'Unknown User'}</span>
+              <span className="truncate">{displayName}</span>
               <ShieldCheck size={14} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0" />
+              {isBusinessPost && (
+                <span className="shrink-0 rounded bg-indigo-50 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700">
+                  BUSINESS
+                </span>
+              )}
             </h3>
             <p className="text-[10px] text-gray-500 flex items-center gap-1 mt-0.5">
               {new Date(post.createdAt).toLocaleDateString()} •{' '}

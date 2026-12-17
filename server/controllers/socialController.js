@@ -214,6 +214,7 @@ exports.getUserProfile = async (req, res) => {
       const posts = await Post.find({ author: targetUserId, visibility: 'public' })
         .select('+viewers')
         .populate('author', 'name occupation profileImageUrl')
+        .populate('business', 'brandName legalName logoUrl')
         .populate('comments.user', 'name profileImageUrl')
         .populate('comments.replies.user', 'name profileImageUrl')
         .sort({ createdAt: -1 });
@@ -258,6 +259,7 @@ exports.getUserProfile = async (req, res) => {
     let posts = await Post.find(postQuery)
       .select('+viewers')
       .populate('author', 'name occupation profileImageUrl')
+      .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name profileImageUrl')
       .populate('comments.replies.user', 'name profileImageUrl')
       .sort({ createdAt: -1 });
@@ -335,11 +337,20 @@ exports.getSuggestions = async (req, res) => {
 // ============================================================
 exports.createPost = async (req, res) => {
   try {
-    const { content, visibility } = req.body;
+    const { content, visibility, asBusiness } = req.body;
     const allowedVisibility = ['public', 'private', 'companions'];
     const finalVisibility = allowedVisibility.includes(visibility)
       ? visibility
       : 'public';
+
+    let businessId = null;
+    if (asBusiness === true || asBusiness === 'true') {
+      const biz = await Business.findOne({ owner: req.userId }).select('_id');
+      if (!biz) {
+        return res.status(403).json({ error: 'You must register a business first' });
+      }
+      businessId = biz._id;
+    }
 
     let mediaUrl = '';
     let mediaType = 'none';
@@ -354,16 +365,17 @@ exports.createPost = async (req, res) => {
 
     const post = await Post.create({
       author: req.userId,
+      business: businessId,
+      authorType: businessId ? 'business' : 'user',
       content,
       mediaUrl,
       mediaType,
       visibility: finalVisibility,
     });
 
-    const populated = await Post.findById(post._id).populate(
-      'author',
-      'name occupation profileImageUrl'
-    );
+    const populated = await Post.findById(post._id)
+      .populate('author', 'name occupation profileImageUrl')
+      .populate('business', 'brandName legalName logoUrl');
     return res.status(201).json(populated);
   } catch (err) {
     console.error('CREATE POST ERROR:', err);
@@ -426,6 +438,7 @@ exports.getPosts = async (req, res) => {
 
       const populated = await Post.populate(posts, [
         { path: 'author', select: 'name occupation profileImageUrl' },
+        { path: 'business', select: 'brandName legalName logoUrl' },
         { path: 'comments.user', select: 'name profileImageUrl' },
         { path: 'comments.replies.user', select: 'name profileImageUrl' },
       ]);
@@ -439,6 +452,7 @@ exports.getPosts = async (req, res) => {
     })
       .select('+viewers')
       .populate('author', 'name occupation profileImageUrl')
+      .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name profileImageUrl')
       .populate('comments.replies.user', 'name profileImageUrl')
       .sort({ createdAt: -1 })
@@ -452,6 +466,25 @@ exports.getPosts = async (req, res) => {
   }
 };
 
+exports.getBusinessPosts = async (req, res) => {
+  try {
+    const bizId = req.params.id;
+    if (!mongoose.Types.ObjectId.isValid(bizId)) {
+      return res.status(400).json({ error: 'Invalid business id' });
+    }
+    const posts = await Post.find({ business: bizId, visibility: 'public' })
+      .populate('author', 'name occupation profileImageUrl')
+      .populate('business', 'brandName legalName logoUrl')
+      .populate('comments.user', 'name profileImageUrl')
+      .populate('comments.replies.user', 'name profileImageUrl')
+      .sort({ createdAt: -1 })
+      .limit(50);
+    return res.json(posts);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
 exports.getPostById = async (req, res) => {
   try {
     const { id } = req.params;
@@ -461,6 +494,7 @@ exports.getPostById = async (req, res) => {
 
     const post = await Post.findById(id)
       .populate('author', 'name occupation profileImageUrl')
+      .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name profileImageUrl')
       .populate('comments.replies.user', 'name profileImageUrl');
     if (!post) return res.status(404).json({ error: 'Post not found' });
@@ -524,6 +558,7 @@ exports.getUserPosts = async (req, res) => {
     const posts = await Post.find(query)
       .select('+viewers')
       .populate('author', 'name occupation profileImageUrl')
+      .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name profileImageUrl')
       .populate('comments.replies.user', 'name profileImageUrl')
       .sort({ createdAt: -1 });
@@ -1631,6 +1666,7 @@ exports.getMySavedPosts = async (req, res) => {
     })
       .select('+viewers')
       .populate('author', 'name occupation profileImageUrl')
+      .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name profileImageUrl')
       .populate('comments.replies.user', 'name profileImageUrl')
       .sort({ createdAt: -1 })

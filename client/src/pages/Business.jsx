@@ -11,18 +11,23 @@ import {
 import { api } from '../lib/api';
 import BusinessForm from '../components/BusinessForm';
 import EventCreateWizard from '../components/events/EventCreateWizard';
+import BusinessPostComposer from '../components/business/BusinessPostComposer';
+import PostCard from '../components/PostCard';
+import { useAuth } from '../context/AuthContext';
 
 const fadeInUp = { hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.4 } } };
 const staggerContainer = { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { staggerChildren: 0.08 } } };
 
 export default function Business() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const token = localStorage.getItem('nexora_token');
   const [loading, setLoading] = useState(true);
   const [dashboardData, setDashboardData] = useState(null);
   const [activeTab, setActiveTab] = useState('Overview');
   const [events, setEvents] = useState([]);
   const [showEventWizard, setShowEventWizard] = useState(false);
+  const [businessPosts, setBusinessPosts] = useState([]);
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
@@ -61,6 +66,14 @@ export default function Business() {
   useEffect(() => {
     fetchDashboard();
   }, [token]);
+
+  useEffect(() => {
+    const businessId = dashboardData?.business?._id;
+    if (!businessId) return;
+    api.getBusinessPosts(businessId, token)
+      .then((posts) => setBusinessPosts(posts || []))
+      .catch((error) => console.error('Failed to load business posts:', error));
+  }, [dashboardData?.business?._id, token]);
 
   const openModal = (type) => {
     setModalType(type);
@@ -221,6 +234,7 @@ export default function Business() {
 
   const navItems = [
     { id: 'Overview', icon: LayoutDashboard, label: 'Dashboard' },
+    { id: 'Posts', icon: ImageIcon, label: 'Posts' },
     { id: 'Profile', icon: Building2, label: 'Company Profile' },
     { id: 'Jobs', icon: Briefcase, label: 'Jobs & Internships' },
     { id: 'Events', icon: CalendarDays, label: 'Events' },
@@ -444,6 +458,40 @@ export default function Business() {
                     </p>
                   </motion.div>
                 </div>
+              </motion.div>
+            )}
+
+            {/* ================= POSTS ================= */}
+            {activeTab === 'Posts' && (
+              <motion.div variants={fadeInUp} className="mx-auto max-w-3xl space-y-4">
+                <BusinessPostComposer
+                  business={business}
+                  token={token}
+                  onPosted={(post) => setBusinessPosts((current) => [post, ...current])}
+                />
+                {businessPosts.length === 0 ? (
+                  <div className="rounded-2xl border border-gray-100 bg-white p-8 text-center text-sm text-gray-400">
+                    No posts published yet.
+                  </div>
+                ) : (
+                  businessPosts.map((post) => (
+                    <PostCard
+                      key={post._id}
+                      post={post}
+                      currentUser={user}
+                      token={token}
+                      showVisibilityControl
+                      onUpdate={(updated) =>
+                        setBusinessPosts((current) =>
+                          current.map((item) => item._id === updated._id ? { ...item, ...updated } : item)
+                        )
+                      }
+                      onDelete={(postId) =>
+                        setBusinessPosts((current) => current.filter((item) => item._id !== postId))
+                      }
+                    />
+                  ))
+                )}
               </motion.div>
             )}
 

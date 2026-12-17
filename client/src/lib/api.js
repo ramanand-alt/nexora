@@ -213,6 +213,7 @@ export const api = {
   getBusinesses: (q, token) =>
     request(`/api/social/businesses?q=${encodeURIComponent(q || '')}`, { token }),
   getBusinessProfile: (id, token) => request(`/api/social/business/${id}/profile`, { token }),
+  getBusinessPosts: (id, token) => request(`/api/social/business/${id}/posts`, { token }),
   toggleBusinessFollow: (id, token) =>
     request(`/api/social/business/${id}/follow`, { method: 'POST', token }),
 

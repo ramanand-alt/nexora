@@ -2,14 +2,18 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Building2, MapPin, Users } from 'lucide-react';
 import { api } from '../lib/api';
+import PostCard from '../components/PostCard';
+import { useAuth } from '../context/AuthContext';
 
 export default function CompanyProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const token = localStorage.getItem('nexora_token');
   const [company, setCompany] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [posts, setPosts] = useState([]);
 
   const load = async () => {
     try { setCompany(await api.getBusinessProfile(id, token)); }
@@ -17,6 +21,13 @@ export default function CompanyProfile() {
     finally { setLoading(false); }
   };
   useEffect(() => { load(); }, [id, token]);
+
+  useEffect(() => {
+    if (!id) return;
+    api.getBusinessPosts(id, token)
+      .then((result) => setPosts(result || []))
+      .catch(() => setPosts([]));
+  }, [id, token]);
 
   const toggleFollow = async () => {
     if (!token) return navigate('/login', { state: { from: `/company/${id}` } });
@@ -41,6 +52,27 @@ export default function CompanyProfile() {
         {company.fullAddress && <p className="mt-5 flex items-center gap-2 text-sm text-gray-600"><MapPin size={16} className="text-[#00A3FF]" />{company.fullAddress}</p>}
         {company.description && <p className="mt-4 text-sm text-gray-700 whitespace-pre-wrap">{company.description}</p>}
         <p className="mt-4 flex items-center gap-2 text-xs text-gray-500"><Users size={15} />{company.followers?.length || 0} followers</p>
+      </div>
+      <div className="mt-6 space-y-4">
+        <h2 className="text-sm font-bold text-gray-900">Posts</h2>
+        {posts.length === 0 ? (
+          <p className="text-xs text-gray-400">No posts yet.</p>
+        ) : posts.map((post) => (
+          <PostCard
+            key={post._id}
+            post={post}
+            currentUser={user}
+            token={token}
+            onUpdate={(updated) =>
+              setPosts((current) =>
+                current.map((item) => item._id === updated._id ? { ...item, ...updated } : item)
+              )
+            }
+            onDelete={(postId) =>
+              setPosts((current) => current.filter((item) => item._id !== postId))
+            }
+          />
+        ))}
       </div>
     </div>
   );

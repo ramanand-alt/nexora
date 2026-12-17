@@ -50,6 +50,7 @@ router.put('/posts/:id/seen', requireAuth, socialController.markPostSeen);
 router.post('/follow/:id', requireAuth, socialController.toggleFollow);
 router.get('/businesses', optionalAuth, socialController.getBusinesses);
 router.get('/business/:id/profile', optionalAuth, socialController.getBusinessProfile);
+router.get('/business/:id/posts', optionalAuth, socialController.getBusinessPosts);
 router.post('/business/:id/follow', requireAuth, socialController.toggleBusinessFollow);
 router.get('/user/:id', optionalAuth, socialController.getUserProfile);
 router.get('/suggestions', requireAuth, socialController.getSuggestions);

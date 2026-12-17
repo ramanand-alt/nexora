@@ -3,6 +3,8 @@ const mongoose = require('mongoose');
 const postSchema = new mongoose.Schema(
   {
     author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    business: { type: mongoose.Schema.Types.ObjectId, ref: 'Business', default: null },
+    authorType: { type: String, enum: ['user', 'business'], default: 'user' },
     content: { type: String, required: true },
     viewers: {
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
@@ -45,5 +47,7 @@ const postSchema = new mongoose.Schema(
     },
   }
 );
+
+postSchema.index({ business: 1, createdAt: -1 });
 
 module.exports = mongoose.models.Post || mongoose.model('Post', postSchema);
