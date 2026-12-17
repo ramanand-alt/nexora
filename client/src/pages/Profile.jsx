@@ -367,15 +367,12 @@ export default function Profile() {
           </div>
 
           {/* Meta info */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-xs text-blue-200 mb-4">
-            <span className="flex items-center gap-1"><MapPin size={11} /> {profile.address !== 'Not provided' ? profile.address : 'Nepal'}</span>
-            <span className="flex items-center gap-1 truncate max-w-[180px]">
-              <Mail size={11} className="shrink-0" /> <span className="truncate">{profile.email}</span>
-            </span>
+          {/* <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-xs text-blue-200 mb-4">
+            
             {profile.mobile && (
               <span className="flex items-center gap-1"><Calendar size={11} /> Joined {profile.joinedAt}</span>
             )}
-          </div>
+          </div> */}
 
           {/* NAV BAR */}
           <nav className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl p-1.5 sm:p-2 flex items-center gap-1 sm:gap-1.5">
@@ -419,6 +416,9 @@ export default function Profile() {
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Email Address</label><p className="text-sm font-medium text-gray-800 mt-1 flex items-center gap-1.5 break-all">{profile.email} <ShieldCheck size={14} className="text-green-500 shrink-0" /></p></div>
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Mobile Number</label><p className="text-sm font-medium text-gray-800 mt-1">{profile.mobile || 'Not provided'}</p></div>
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Date of Birth</label><p className="text-sm font-medium text-gray-800 mt-1 flex items-center gap-1.5"><Calendar size={14} className="text-gray-400" /> {profile.dob}</p></div>
+                      <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Joined Date</label><p className="text-sm font-medium text-gray-800 mt-1 flex items-center gap-1.5"><Calendar size={14} className="text-gray-400" /> {profile.joinedAt}</p></div>
+
+                      
                     </div>
                   </div>
 
@@ -515,9 +515,9 @@ export default function Profile() {
                     </div>
                   </motion.div>
 
-                  <motion.div variants={fadeInUp} className="text-center">
+                  {/* <motion.div variants={fadeInUp} className="text-center">
                     <p className="text-xs text-gray-400 font-medium">Member since {profile.joinedAt}</p>
-                  </motion.div>
+                  </motion.div> */}
                 </div>
               </motion.div>
             )}
