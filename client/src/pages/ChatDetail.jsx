@@ -128,8 +128,11 @@ export default function ChatDetail() {
 
   return (
     <div className="flex flex-col h-[100dvh] bg-[#F4F7FE] overflow-hidden font-sans">
-      {/* Header — fixed, never scrolls */}
-      <div className="shrink-0 bg-white px-4 py-3 flex items-center gap-3 border-b border-gray-100">
+      {/* Header — fixed, never scrolls; respects status bar safe area */}
+      <div
+        className="shrink-0 bg-white px-4 py-3 flex items-center gap-3 border-b border-gray-100"
+        style={{ paddingTop: 'max(env(safe-area-inset-top), 12px)' }}
+      >
         <button
           onClick={() => navigate(-1)}
           className="p-2 bg-gray-50 rounded-full hover:bg-gray-100"
