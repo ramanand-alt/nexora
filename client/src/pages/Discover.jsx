@@ -14,7 +14,7 @@ import PostComments from '../components/PostComments';
 import StoryViewer from '../components/messages/StoryViewer';
 import RichTextContent from '../components/RichTextContent';
 import { getRichTextPlainText } from '../lib/richText';
-import UnifiedSearchResults from '../components/search/UnifiedSearchResults';
+// import UnifiedSearchResults from '../components/search/UnifiedSearchResults';
 
 const fadeInUp = { hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } } };
 const staggerContainer = { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { staggerChildren: 0.1 } } };
@@ -26,8 +26,6 @@ const isVisibleInDiscover = (post) => {
   return post.visibility === 'public';
 };
 
-// 🖼️ Robust avatar resolver
-// Handles: profileImageUrl, avatar, avatarUrl, profilePictureUrl → all common field names
 const getUserAvatar = (userOrName, bgColor = '003B99') => {
   if (userOrName && typeof userOrName === 'object') {
     const candidate =
@@ -82,11 +80,15 @@ export default function Discover() {
   const [showStoryModal, setShowStoryModal] = useState(false);
   const [storyFile, setStoryFile] = useState(null);
   const [storyPreview, setStoryPreview] = useState(null);
-  const [storyFileType, setStoryFileType] = useState(null); // 'image' | 'video'
+  const [storyFileType, setStoryFileType] = useState(null);
   const [uploadingStory, setUploadingStory] = useState(false);
   const [storyAuthorId, setStoryAuthorId] = useState(null);
 
   const [selectedPost, setSelectedPost] = useState(null);
+
+  // Scroll-hide state for header + sticky search/tabs
+  const [hideHeader, setHideHeader] = useState(false);
+  const lastScrollY = useRef(0);
 
   const userName = user?.name || 'User';
   const userAvatar = getUserAvatar(user);
@@ -116,6 +118,25 @@ export default function Discover() {
     fetchPosts();
   }, [activeTab, token]);
 
+  // Scroll listener: hide header on scroll down, show on scroll up
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentY = window.scrollY;
+
+      if (Math.abs(currentY - lastScrollY.current) < 8) return;
+
+      if (currentY > lastScrollY.current && currentY > 80) {
+        setHideHeader(true);
+      } else {
+        setHideHeader(false);
+      }
+      lastScrollY.current = currentY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
   const handleSearch = async (e) => {
     const query = e.target.value;
     setSearchQuery(query);
@@ -138,7 +159,6 @@ export default function Discover() {
     return () => URL.revokeObjectURL(previewUrl);
   }, [file]);
 
-  // 🔹 Story file selection — detect type + generate preview
   const handleStoryFileChange = (e) => {
     const selected = e.target.files?.[0];
     e.target.value = '';
@@ -157,7 +177,6 @@ export default function Discover() {
       return;
     }
 
-    // Revoke old preview URL if any
     if (storyPreview) URL.revokeObjectURL(storyPreview);
 
     setStoryFile(selected);
@@ -165,7 +184,6 @@ export default function Discover() {
     setStoryPreview(URL.createObjectURL(selected));
   };
 
-  // Clean up story preview URL when modal closes / component unmounts
   useEffect(() => {
     return () => {
       if (storyPreview) URL.revokeObjectURL(storyPreview);
@@ -258,7 +276,6 @@ export default function Discover() {
     setUploadingStory(true);
     try {
       const newStory = await api.uploadStoryMedia(storyFile, storyFileType, token);
-      // Ensure author has profileImageUrl even if backend didn't return it
       const enriched = {
         ...newStory,
         author: newStory.author && typeof newStory.author === 'object'
@@ -390,28 +407,42 @@ export default function Discover() {
   return (
     <div className="min-h-screen bg-[#F4F7FE] pb-24 font-sans">
 
-      {/* HEADER */}
-      <div className="bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#0055FF] rounded-b-[40px] pt-12 pb-4 px-5 relative overflow-hidden shadow-lg">
-        <div className="max-w-6xl mx-auto relative z-10 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="Nexora" className="w-10 h-10 rounded-full border border-white/30 bg-white object-contain p-0.5 shadow-md" />
-            <div className="flex flex-col">
-              <span className="text-white font-extrabold text-xl tracking-[0.1em] leading-none">NEXORA</span>
-              <span className="text-[#00A3FF] text-[8px] tracking-[0.3em] font-semibold uppercase mt-1">by Riseup-Tech</span>
+      {/* HEADER — collapses on scroll down */}
+      <div
+        className={`transition-all duration-300 ease-out overflow-hidden ${
+          hideHeader ? 'max-h-0 opacity-0' : 'max-h-[220px] opacity-100'
+        }`}
+      >
+        <div className="bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#0055FF] rounded-b-[40px] pt-12 pb-4 px-5 relative overflow-hidden shadow-lg">
+          <div className="max-w-6xl mx-auto relative z-10 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <img src="/logo.png" alt="Nexora" className="w-10 h-10 rounded-full border border-white/30 bg-white object-contain p-0.5 shadow-md" />
+              <div className="flex flex-col">
+                <span className="text-white font-extrabold text-xl tracking-[0.1em] leading-none">NEXORA</span>
+                <span className="text-[#00A3FF] text-[8px] tracking-[0.3em] font-semibold uppercase mt-1">by Riseup-Tech</span>
+              </div>
             </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <button onClick={() => navigate('/notifications')} className="relative w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition">
-              <Bell size={16} className="text-white" />
-              <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-[#031A4A]" />
-            </button>
-            <button
-              onClick={() => navigate('/messages')}
-              className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition"
-              title="Messages"
-            >
-              <MessageSquare size={16} className="text-white" />
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => navigate('/search')}
+                className="relative w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition"
+                title="Search"
+                aria-label="Search"
+              >
+                <Search size={16} className="text-white" />
+              </button>
+              <button onClick={() => navigate('/notifications')} className="relative w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition">
+                <Bell size={16} className="text-white" />
+                <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-[#031A4A]" />
+              </button>
+              <button
+                onClick={() => navigate('/messages')}
+                className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition"
+                title="Messages"
+              >
+                <MessageSquare size={16} className="text-white" />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -431,12 +462,14 @@ export default function Discover() {
           </div>
         )}
 
-        {/* 🔹 STICKY SEARCH + TABS — pins to top while scrolling posts */}
-        <div className="sticky top-0 z-40 -mx-4 lg:-mx-8 px-4 lg:px-8 pt-4 pb-3 bg-[#F4F7FE]/95 backdrop-blur-md">
-          {/* SEARCH */}
-          <UnifiedSearchResults />
+        {/* STICKY SEARCH + TABS — slides up out of view on scroll down */}
+        <div
+          className={`sticky z-40 -mx-4 lg:-mx-8 px-4 lg:px-8 pt-4 pb-3 bg-[#F4F7FE]/95 backdrop-blur-md transition-all duration-300 ease-out ${
+            hideHeader ? 'top-[-220px] opacity-0 pointer-events-none' : 'top-0 opacity-100'
+          }`}
+        >
+          {/* <UnifiedSearchResults /> */}
 
-          {/* TABS */}
           <div className="bg-white rounded-full p-1.5 flex justify-between items-center shadow-sm border border-gray-100">
             {['For You', 'Following', 'Trending'].map((tab) => (
               <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-semibold transition-all ${activeTab === tab ? 'bg-[#00A3FF] text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'}`}>
@@ -703,7 +736,6 @@ export default function Discover() {
                 </label>
               ) : (
                 <div className="space-y-3">
-                  {/* Preview area */}
                   <div className="relative rounded-xl overflow-hidden bg-gray-900 flex items-center justify-center min-h-[200px]">
                     {storyFileType === 'image' && storyPreview && (
                       <img src={storyPreview} alt="Story preview" className="max-h-[300px] w-full object-contain" />

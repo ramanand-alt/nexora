@@ -10,7 +10,7 @@
   "theme_color": "#ffffff",
   "icons": [
     {
-      "src": "https://nexora.riseuptech.com.np/favicon.svg",
+      "src": "https://nexora.riseuptech.com.np/logo.png",
       "type": "image/svg+xml",
       "isSquare": false,
       "isPng": false,
@@ -22,7 +22,7 @@
       "is192x192": false
     },
     {
-      "src": "https://nexora.riseuptech.com.np/favicon.ico",
+      "src": "https://nexora.riseuptech.com.np/logo.png",
       "type": "image/x-icon",
       "isSquare": false,
       "isPng": false,

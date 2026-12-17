@@ -6,7 +6,7 @@ import { SocketProvider } from './context/SocketContext';
 
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
-
+import UnifiedSearchResults from './components/search/UnifiedSearchResults';
 // Eager: tiny auth pages that are often the first hit
 import Welcome from './pages/Welcome';
 import Login from './pages/Login';
@@ -69,6 +69,14 @@ function AppRoutes() {
           <Route path="/events" element={<EventList />} />
           <Route path="/events/:id" element={<EventDetail />} />
           <Route path="/company/:id" element={<CompanyProfile />} />
+          <Route
+  path="/search"
+  element={
+    <div className="min-h-screen bg-[#F4F7FE] p-4">
+      <UnifiedSearchResults />
+    </div>
+  }
+/>
           <Route path="/companies" element={<Companies />} />
         </Route>
 
