@@ -18,7 +18,7 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 
 // Desktop-only tabs (sidebar)
 const DESKTOP_TABS = [
-  { icon: HomeIcon, label: 'Home', path: '/home' },
+  // { icon: HomeIcon, label: 'Home', path: '/home' },
   { icon: Compass, label: 'Discover', path: '/discover' },
   { icon: Briefcase, label: 'Work', path: '/work' },
   { icon: User, label: 'Profile', path: '/profile' },
@@ -28,7 +28,7 @@ const DESKTOP_TABS = [
 
 // Mobile-only tabs (bottom bar)
 const MOBILE_TABS = [
-  { icon: HomeIcon, label: 'Home', path: '/home' },
+  // { icon: HomeIcon, label: 'Home', path: '/home' },
   { icon: Compass, label: 'Discover', path: '/discover' },
   { icon: Briefcase, label: 'Work', path: '/work' },
   { icon: Bell, label: 'Notifications', path: '/notifications' },

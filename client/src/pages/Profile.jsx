@@ -7,7 +7,7 @@ import {
   ShieldCheck, Settings, Crown, Code2,
   Edit3, X, Loader2, Save, Briefcase, Link as LinkIcon,
   Eye, LayoutDashboard, User, BookmarkCheck,
-  BriefcaseBusiness, Clock, CheckCircle, XCircle
+  BriefcaseBusiness, Clock, CheckCircle, XCircle, Wallet,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -62,7 +62,6 @@ export default function Profile() {
   const [localUser, setLocalUser] = useState(user);
   const [formData, setFormData] = useState({});
 
-  // Cropper State
   const [imageToCrop, setImageToCrop] = useState(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
@@ -81,12 +80,11 @@ export default function Profile() {
     }
   }, [user]);
 
-  // Fetch posts
   useEffect(() => {
     if (token && localUser?.id) {
       api.getUserPosts(localUser.id, token)
         .then(setPosts)
-        .catch((err) => console.error("Failed to load posts", err))
+        .catch((err) => console.error('Failed to load posts', err))
         .finally(() => setLoadingPosts(false));
     }
   }, [token, localUser]);
@@ -99,7 +97,6 @@ export default function Profile() {
     setActiveTab(nextTab);
   }, [searchParams]);
 
-  // Load saved posts only when their tab is opened.
   useEffect(() => {
     if (activeTab !== 'Saved' || !token || savedLoaded) return undefined;
     let cancelled = false;
@@ -124,7 +121,6 @@ export default function Profile() {
     return () => { cancelled = true; };
   }, [activeTab, token, savedLoaded, tabRetry]);
 
-  // Load applications only when their tab is opened.
   useEffect(() => {
     if (activeTab !== 'Applied' || !token || appliedLoaded) return undefined;
     let cancelled = false;
@@ -175,7 +171,8 @@ export default function Profile() {
     joinedAt: localUser.createdAt ? new Date(localUser.createdAt).toLocaleDateString('en-US', { month: 'long', year: 'numeric' }) : 'Recently',
     followersCount: Array.isArray(localUser.followers) ? localUser.followers.length : 0,
     followingCount: Array.isArray(localUser.following) ? localUser.following.length : 0,
-    profileImageUrl: localUser.profileImageUrl
+    profileImageUrl: localUser.profileImageUrl,
+    coins: localUser.coins ?? 0,
   };
 
   const onFileChange = (e) => {
@@ -199,7 +196,7 @@ export default function Profile() {
     setProfileError('');
     try {
       const croppedBlob = await createCroppedImage(imageToCrop, croppedAreaPixels);
-      const file = new File([croppedBlob], `profile_${Date.now()}.jpg`, { type: "image/jpeg" });
+      const file = new File([croppedBlob], `profile_${Date.now()}.jpg`, { type: 'image/jpeg' });
       const res = await api.uploadBusinessDoc(file, token);
       setFormData(prev => ({ ...prev, profileImageUrl: res.url }));
       setShowCropper(false);
@@ -263,7 +260,6 @@ export default function Profile() {
     setSavedPosts((prev) => prev.filter(keepPost));
   };
 
-  // ✅ Tab configuration
   const navItems = [
     { id: 'About', icon: User, label: 'About' },
     { id: 'Posts', icon: LayoutDashboard, label: 'Posts' },
@@ -274,9 +270,7 @@ export default function Profile() {
   return (
     <div className="min-h-screen bg-[#F4F7FE] pb-20 font-sans relative">
 
-      {/* =============================================
-          HERO SECTION — navbar lives here (matching Business page)
-      ============================================= */}
+      {/* HERO */}
       <div className="bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#003B99] rounded-b-[32px] sm:rounded-b-[40px] pt-6 sm:pt-8 pb-6 sm:pb-8 px-4 relative overflow-hidden shadow-lg">
         <div className="absolute top-10 right-0 w-48 h-48 sm:w-64 sm:h-64 opacity-20 pointer-events-none">
           <img src="/logo.png" alt="bg" className="w-full h-full object-contain filter blur-[2px] scale-150 translate-x-10" />
@@ -284,19 +278,48 @@ export default function Profile() {
 
         <div className="max-w-6xl mx-auto relative z-10">
           {/* Top bar */}
-          <div className="flex items-center justify-between mb-6 sm:mb-8">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between mb-6 sm:mb-8 gap-2">
+            <div className="flex items-center gap-2 min-w-0">
               <img src="/logo.png" alt="Nexora" className="w-8 h-8 rounded-full border border-white/30 bg-white object-contain p-0.5 shrink-0" />
-              <div className="flex flex-col">
+              <div className="flex flex-col min-w-0">
                 <span className="text-white font-extrabold text-sm sm:text-lg tracking-[0.1em] leading-none">PROFILE</span>
                 <span className="text-[#00A3FF] text-[7px] tracking-[0.3em] font-semibold uppercase mt-1">My Account</span>
               </div>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3">
-              <button onClick={() => setIsEditModalOpen(true)} className="px-3 sm:px-4 py-2 rounded-full bg-white/10 border border-white/20 flex items-center justify-center gap-2 backdrop-blur-sm hover:bg-white/20 transition text-white text-xs font-bold">
-                <Edit3 size={14} /> <span className="hidden sm:inline">Edit Profile</span>
+
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {/* NXC chip → /wallet */}
+              <button
+                onClick={() => navigate('/wallet')}
+                title="Open Wallet"
+                className="flex items-center gap-1.5 bg-[#031A4A] text-white px-2.5 sm:px-3 py-2 rounded-full border border-white/20 text-xs font-bold hover:bg-[#003B99] transition shadow-md"
+              >
+                <Wallet size={14} className="text-[#00A3FF]" />
+                <span>{profile.coins} NXC</span>
               </button>
-              <button onClick={() => navigate('/settings')} className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition">
+
+              {/* Business button → /business */}
+              <button
+                onClick={() => navigate('/business')}
+                title="Business"
+                className="px-2.5 sm:px-3 py-2 rounded-full bg-white/10 border border-white/20 flex items-center gap-1.5 backdrop-blur-sm hover:bg-white/20 transition text-white text-xs font-bold"
+              >
+                <Building2 size={14} />
+                <span className="hidden sm:inline">Business</span>
+              </button>
+
+              <button
+                onClick={() => setIsEditModalOpen(true)}
+                className="px-3 sm:px-4 py-2 rounded-full bg-white/10 border border-white/20 flex items-center justify-center gap-2 backdrop-blur-sm hover:bg-white/20 transition text-white text-xs font-bold"
+              >
+                <Edit3 size={14} />
+                <span className="hidden sm:inline">Edit Profile</span>
+              </button>
+
+              <button
+                onClick={() => navigate('/settings')}
+                className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition"
+              >
                 <Settings size={16} className="text-white" />
               </button>
             </div>
@@ -379,16 +402,14 @@ export default function Profile() {
         </div>
       </div>
 
-      {/* ============ CONTENT ============ */}
+      {/* CONTENT */}
       <div className="max-w-6xl mx-auto px-4 lg:px-8 mt-6">
         <AnimatePresence mode="wait">
           <motion.div key={activeTab} initial="hidden" animate="visible" variants={staggerContainer}>
 
-            {/* ================= ABOUT ================= */}
             {activeTab === 'About' && (
               <motion.div variants={fadeInUp} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="space-y-6 lg:col-span-2">
-                  {/* Personal Info */}
                   <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-100">
                     <h2 className="text-base sm:text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                       <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block"></span> Personal Information
@@ -401,7 +422,6 @@ export default function Profile() {
                     </div>
                   </div>
 
-                  {/* Professional Details */}
                   <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-100">
                     <h2 className="text-base sm:text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                       <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block"></span> Professional Details
@@ -444,7 +464,6 @@ export default function Profile() {
                     </div>
                   </div>
 
-                  {/* Skills */}
                   {profile.skills.length > 0 && (
                     <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-100">
                       <h2 className="text-base sm:text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -462,7 +481,6 @@ export default function Profile() {
                 </div>
 
                 <div className="space-y-6">
-                  {/* Location card */}
                   <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
                     <h2 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
                       <MapPin size={18} className="text-[#00A3FF]" /> Location
@@ -470,35 +488,28 @@ export default function Profile() {
                     <p className="text-sm leading-relaxed text-gray-600">{profile.address}</p>
                   </motion.div>
 
-                  {/* Premium card */}
-                  {/* Premium card */}
-<motion.div variants={fadeInUp} className="bg-gradient-to-br from-[#031A4A] to-[#003B99] rounded-2xl p-5 shadow-lg text-white relative overflow-hidden">
-  <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10" />
+                  <motion.div variants={fadeInUp} className="bg-gradient-to-br from-[#031A4A] to-[#003B99] rounded-2xl p-5 shadow-lg text-white relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10" />
+                    <h3 className="font-bold text-base mb-1 relative z-10 flex items-center gap-2">
+                      <Crown size={18} className="text-[#FFD700] fill-[#FFD700]" />
+                      Premium Member
+                    </h3>
+                    <p className="text-blue-200 text-xs mb-4 relative z-10">
+                      Enjoy advanced features and more benefits!
+                    </p>
+                    <button
+                      onClick={() => navigate('/premium')}
+                      className="w-full bg-white/10 border border-white/20 text-white text-xs font-bold py-2.5 rounded-xl hover:bg-white/20 transition relative z-10"
+                    >
+                      Explore Premium
+                    </button>
+                  </motion.div>
 
-  <h3 className="font-bold text-base mb-1 relative z-10 flex items-center gap-2">
-    <Crown size={18} className="text-[#FFD700] fill-[#FFD700]" />
-    Premium Member
-  </h3>
-
-  <p className="text-blue-200 text-xs mb-4 relative z-10">
-    Enjoy advanced features and more benefits!
-  </p>
-
-  <button
-    onClick={() => navigate('/premium')}
-    className="w-full bg-white/10 border border-white/20 text-white text-xs font-bold py-2.5 rounded-xl hover:bg-white/20 transition relative z-10"
-  >
-    Explore Premium
-  </button>
-</motion.div>
-
-                  {/* Referral card */}
                   <motion.div variants={fadeInUp} className="bg-gradient-to-br from-[#031A4A] to-[#003B99] rounded-2xl p-5 shadow-lg text-white relative overflow-hidden">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10" />
                     <h3 className="font-bold text-base mb-1 relative z-10">Invite Friends</h3>
                     <p className="text-blue-200 text-xs mb-4 relative z-10">Share your code and earn 5 coins per friend.</p>
                     <div className="bg-white/10 border border-white/20 rounded-xl p-3 flex items-center justify-between relative z-10">
-
                       <span className="font-mono text-xs sm:text-sm tracking-widest font-bold uppercase truncate">{profile.referralCode}</span>
                       <button onClick={() => { navigator.clipboard.writeText(profile.referralCode); alert('Code copied!'); }} className="bg-white text-[#031A4A] text-xs font-bold px-3 py-1.5 rounded-lg hover:bg-gray-100 transition shrink-0 ml-2">Copy</button>
                     </div>
@@ -511,7 +522,6 @@ export default function Profile() {
               </motion.div>
             )}
 
-            {/* ================= POSTS ================= */}
             {activeTab === 'Posts' && (
               <motion.div variants={fadeInUp} className="max-w-3xl mx-auto space-y-4">
                 <h2 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -539,7 +549,6 @@ export default function Profile() {
               </motion.div>
             )}
 
-            {/* ================= SAVED POSTS ================= */}
             {activeTab === 'Saved' && (
               <motion.div variants={fadeInUp} className="max-w-3xl mx-auto space-y-4">
                 <h2 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -575,7 +584,6 @@ export default function Profile() {
               </motion.div>
             )}
 
-            {/* ================= APPLIED JOBS ================= */}
             {activeTab === 'Applied' && (
               <motion.div variants={fadeInUp} className="max-w-3xl mx-auto space-y-3">
                 <h2 className="text-base sm:text-lg font-bold text-gray-900 mb-2 flex items-center gap-2">
@@ -654,7 +662,7 @@ export default function Profile() {
         </AnimatePresence>
       </div>
 
-      {/* EDIT PROFILE MODAL — unchanged */}
+      {/* EDIT PROFILE MODAL */}
       <AnimatePresence>
         {isEditModalOpen && (
           <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
@@ -745,7 +753,7 @@ export default function Profile() {
         )}
       </AnimatePresence>
 
-      {/* IMAGE CROPPER MODAL — unchanged */}
+      {/* IMAGE CROPPER MODAL */}
       {showCropper && imageToCrop && (
         <div className="fixed inset-0 bg-black/80 z-[200] flex flex-col items-center justify-center p-4">
           <div className="w-full max-w-lg bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col">
