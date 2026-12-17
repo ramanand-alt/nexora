@@ -18,9 +18,9 @@ export default function ChatDetail() {
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
-  const bottomRef = useRef(null);
 
-  // Resolve current user's id robustly across possible field names
+  const listRef = useRef(null);
+
   const currentUserId =
     currentUser?._id || currentUser?.id || currentUser?.userId || null;
 
@@ -62,11 +62,8 @@ export default function ChatDetail() {
         return;
       }
 
-      // Normalize sender: if backend didn't populate it, infer from
-      // whether it matches the other user or the current user.
       let senderId = message.sender?._id || message.sender;
       if (!senderId) {
-        // If the message is ours, fall back to current user; otherwise other
         const looksMine =
           currentUserId && message.senderId
             ? String(message.senderId) === String(currentUserId)
@@ -92,8 +89,10 @@ export default function ChatDetail() {
     return () => socket.off('message:new', onNewMessage);
   }, [socket, conversationId, currentUserId, other]);
 
+  // Scroll only the message list to the bottom when messages change
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const el = listRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
   }, [messages.length]);
 
   const send = async (e) => {
@@ -103,14 +102,11 @@ export default function ChatDetail() {
     setSending(true);
     try {
       const msg = await api.sendMessage(userId, t, token);
-      // Ensure the sent message is attributed to the current user so it
-      // renders on the right even if the API response omits `sender`.
       const normalized = {
         ...msg,
         sender: msg.sender ?? currentUser ?? currentUserId,
       };
       setMessages((prev) => {
-        // Avoid duplicates in case socket also delivered it
         if (prev.some((m) => String(m._id) === String(normalized._id))) {
           return prev;
         }
@@ -131,9 +127,9 @@ export default function ChatDetail() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FE] flex flex-col font-sans">
-      {/* Header */}
-      <div className="bg-white px-4 py-3 flex items-center gap-3 border-b border-gray-100 sticky top-0 z-40">
+    <div className="flex flex-col h-[100dvh] bg-[#F4F7FE] overflow-hidden font-sans">
+      {/* Header — fixed, never scrolls */}
+      <div className="shrink-0 bg-white px-4 py-3 flex items-center gap-3 border-b border-gray-100">
         <button
           onClick={() => navigate(-1)}
           className="p-2 bg-gray-50 rounded-full hover:bg-gray-100"
@@ -141,38 +137,39 @@ export default function ChatDetail() {
           <ArrowLeft size={20} className="text-gray-700" />
         </button>
         {other && (
-          <>
-            <button
-              type="button"
-              onClick={() => navigate(`/profile/${other._id}`)}
-              className="flex items-center gap-3 min-w-0 text-left"
-            >
-              <img
-                src={
-                  other.profileImageUrl ||
-                  `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(other.name)}`
-                }
-                alt={other.name}
-                className="w-9 h-9 rounded-full border border-gray-200"
-              />
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-gray-900 truncate flex items-center gap-1">
-                  {other.name}
-                  {other.email === 'system@nexora.app' && (
-                    <ShieldCheck size={12} className="text-[#00A3FF] fill-[#00A3FF]/20" />
-                  )}
-                </p>
-                <p className="text-[10px] text-gray-500 truncate">
-                  {other.occupation || 'Member'}
-                </p>
-              </div>
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => navigate(`/profile/${other._id}`)}
+            className="flex items-center gap-3 min-w-0 text-left"
+          >
+            <img
+              src={
+                other.profileImageUrl ||
+                `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(other.name)}`
+              }
+              alt={other.name}
+              className="w-9 h-9 rounded-full border border-gray-200"
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-gray-900 truncate flex items-center gap-1">
+                {other.name}
+                {other.email === 'system@nexora.app' && (
+                  <ShieldCheck size={12} className="text-[#00A3FF] fill-[#00A3FF]/20" />
+                )}
+              </p>
+              <p className="text-[10px] text-gray-500 truncate">
+                {other.occupation || 'Member'}
+              </p>
+            </div>
+          </button>
         )}
       </div>
 
-      {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-2">
+      {/* Messages — the only scrollable region */}
+      <div
+        ref={listRef}
+        className="flex-1 overflow-y-auto p-4 space-y-2 overscroll-contain"
+      >
         {loading ? (
           <div className="text-center py-10 text-sm text-gray-400">Loading…</div>
         ) : messages.length === 0 ? (
@@ -210,13 +207,13 @@ export default function ChatDetail() {
             );
           })
         )}
-        <div ref={bottomRef} />
       </div>
 
-      {/* Composer */}
+      {/* Composer — fixed at bottom, never scrolls */}
       <form
         onSubmit={send}
-        className="sticky bottom-0 bg-white border-t border-gray-100 p-3 flex items-center gap-2"
+        className="shrink-0 bg-white border-t border-gray-100 p-3 flex items-center gap-2"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 12px)' }}
       >
         <input
           value={text}

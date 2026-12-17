@@ -42,6 +42,7 @@ export default function Layout() {
   const location = useLocation();
 
   const currentPath = location.pathname;
+  const hideTabBar = /^\/messages\/[^/]+/.test(currentPath);
 
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -203,70 +204,70 @@ export default function Layout() {
 
       {/* ===================== MAIN CONTENT ===================== */}
       <main
-        className={`flex-1 w-full relative pb-32 lg:pb-0 transition-all duration-300 ease-in-out ${
+        className={`flex-1 w-full relative transition-all duration-300 ease-in-out ${
           sidebarCollapsed ? 'lg:ml-[88px]' : 'lg:ml-[260px]'
-        }`}
+        } ${hideTabBar ? 'pb-0' : 'pb-32 lg:pb-0'}`}
       >
         <Outlet />
       </main>
 
       {/* ===================== MOBILE BOTTOM TAB BAR ===================== */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 pointer-events-none">
-        <nav
-          className="tabbar pointer-events-auto mx-3 mb-[max(env(safe-area-inset-bottom),12px)] flex items-center justify-around rounded-2xl border border-white/60 px-1.5 py-1.5"
-        >
-          {MOBILE_TABS.map((item) => {
-            const active = isActive(item.path);
-            return (
-              <button
-                key={item.label}
-                onClick={() => handleTabClick(item.path)}
-                className="relative flex flex-col items-center justify-center flex-1 py-1.5 rounded-xl active:scale-95 transition-transform"
-                aria-label={item.label}
-                aria-current={active ? 'page' : undefined}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="mobileTabActive"
-                    className="absolute inset-x-1 inset-y-0 rounded-xl"
-                    style={{
-                      background: 'linear-gradient(135deg, #0055FF 0%, #00A3FF 100%)',
-                      boxShadow: '0 4px 12px rgba(0,85,255,0.35)',
-                    }}
-                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                  />
-                )}
-                <span
-                  className={`relative z-10 flex flex-col items-center gap-0.5 ${
-                    active ? 'text-white' : 'text-[#64748B] dark:text-gray-300'
-                  }`}
+      {!hideTabBar && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 pointer-events-none">
+          <nav className="tabbar pointer-events-auto mx-3 mb-[max(env(safe-area-inset-bottom),12px)] flex items-center justify-around rounded-2xl border border-white/60 px-1.5 py-1.5">
+            {MOBILE_TABS.map((item) => {
+              const active = isActive(item.path);
+              return (
+                <button
+                  key={item.label}
+                  onClick={() => handleTabClick(item.path)}
+                  className="relative flex flex-col items-center justify-center flex-1 py-1.5 rounded-xl active:scale-95 transition-transform"
+                  aria-label={item.label}
+                  aria-current={active ? 'page' : undefined}
                 >
-                  <item.icon size={19} strokeWidth={active ? 2.6 : 2} />
+                  {active && (
+                    <motion.span
+                      layoutId="mobileTabActive"
+                      className="absolute inset-x-1 inset-y-0 rounded-xl"
+                      style={{
+                        background: 'linear-gradient(135deg, #0055FF 0%, #00A3FF 100%)',
+                        boxShadow: '0 4px 12px rgba(0,85,255,0.35)',
+                      }}
+                      transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                    />
+                  )}
                   <span
-                    className={`text-[8.5px] tracking-wide ${
-                      active ? 'font-bold' : 'font-semibold'
+                    className={`relative z-10 flex flex-col items-center gap-0.5 ${
+                      active ? 'text-white' : 'text-[#64748B] dark:text-gray-300'
                     }`}
                   >
-                    {item.label}
+                    <item.icon size={19} strokeWidth={active ? 2.6 : 2} />
+                    <span
+                      className={`text-[8.5px] tracking-wide ${
+                        active ? 'font-bold' : 'font-semibold'
+                      }`}
+                    >
+                      {item.label}
+                    </span>
                   </span>
-                </span>
-              </button>
-            );
-          })}
+                </button>
+              );
+            })}
 
-          {/* Feedback as a direct tab */}
-          <button
-            onClick={openFeedback}
-            className="relative flex flex-col items-center justify-center flex-1 py-1.5 rounded-xl active:scale-95 transition-transform"
-            aria-label="Feedback"
-          >
-            <span className="flex flex-col items-center gap-0.5 text-[#64748B]">
-              <MessageSquarePlus size={19} strokeWidth={2} />
-              <span className="text-[8.5px] tracking-wide font-semibold">Feedback</span>
-            </span>
-          </button>
-        </nav>
-      </div>
+            {/* Feedback as a direct tab */}
+            <button
+              onClick={openFeedback}
+              className="relative flex flex-col items-center justify-center flex-1 py-1.5 rounded-xl active:scale-95 transition-transform"
+              aria-label="Feedback"
+            >
+              <span className="flex flex-col items-center gap-0.5 text-[#64748B] dark:text-gray-300">
+                <MessageSquarePlus size={19} strokeWidth={2} />
+                <span className="text-[8.5px] tracking-wide font-semibold">Feedback</span>
+              </span>
+            </button>
+          </nav>
+        </div>
+      )}
 
       {/* Feedback modal — rendered once at root */}
       <FeedbackModal isOpen={feedbackOpen} onClose={() => setFeedbackOpen(false)} />
