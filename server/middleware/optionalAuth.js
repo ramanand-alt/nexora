@@ -26,4 +26,13 @@ async function optionalAuth(req, res, next) {
   return next();
 }
 
-module.exports = { optionalAuth };
+async function requireAuth(req, res, next) {
+  await optionalAuth(req, res, () => {
+    if (!req.userId) {
+      return res.status(401).json({ error: 'Authentication required' });
+    }
+    next();
+  });
+}
+
+module.exports = { optionalAuth, requireAuth };

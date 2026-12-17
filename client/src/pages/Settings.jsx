@@ -9,6 +9,7 @@ import {
   Monitor,
   ShieldBan,
   User,
+  Brain,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -21,6 +22,7 @@ const items = [
   { key: 'help', label: 'Help and Support', icon: HelpCircle, path: '/settings/help' },
   { key: 'terms', label: 'Terms and Policies', icon: FileText, path: '/settings/terms' },
   { key: 'privacy', label: 'Privacy Centre', icon: FileText, path: '/settings/privacy' },
+  { key: 'nexon-memory', label: 'Nexon AI Memory', icon: Brain, path: '/settings/nexon-memory' },
 ];
 
 export default function Settings() {

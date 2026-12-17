@@ -1,12 +1,14 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-
+import ErrorBoundary from './components/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
+import { VoiceWakeProvider } from './context/VoiceWakeContext';
 
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import UnifiedSearchResults from './components/search/UnifiedSearchResults';
+
 // Eager: tiny auth pages that are often the first hit
 import Welcome from './pages/Welcome';
 import Login from './pages/Login';
@@ -25,6 +27,7 @@ const MessagingSettings = lazy(() => import('./pages/settings/MessagingSettings'
 const DisplaySettings = lazy(() => import('./pages/settings/DisplaySettings'));
 const HelpSupport = lazy(() => import('./pages/settings/HelpSupport'));
 const PolicySettings = lazy(() => import('./pages/settings/PolicySettings'));
+const NexonMemorySettings = lazy(() => import('./pages/settings/NexonMemorySettings'));
 const Network       = lazy(() => import('./pages/Network'));
 const Messages      = lazy(() => import('./pages/Messages'));
 const ChatDetail    = lazy(() => import('./pages/ChatDetail'));
@@ -34,7 +37,6 @@ const JobDetails    = lazy(() => import('./pages/JobDetails'));
 const Work          = lazy(() => import('./pages/Work'));
 const ApplyJob      = lazy(() => import('./pages/ApplyJob'));
 const Business      = lazy(() => import('./pages/Business'));
-const NexonAI       = lazy(() => import('./pages/NexonAI'));
 const Notifications = lazy(() => import('./pages/Notifications'));
 const Premium       = lazy(() => import('./pages/Premium'));
 const PostDetails   = lazy(() => import('./pages/PostDetails'));
@@ -45,9 +47,11 @@ const EventDetail = lazy(() => import('./pages/events/EventDetail'));
 const ManageEvent = lazy(() => import('./pages/events/ManageEvent'));
 const CompanyProfile = lazy(() => import('./pages/CompanyProfile'));
 const Companies = lazy(() => import('./pages/Companies'));
+const NexonAI = lazy(() => import('./pages/NexonAI'));
+
 function PageLoader() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-white">
+    <div className="min-h-screen flex items-center justify-center bg-[#F4F7FE]">
       <div className="w-10 h-10 border-4 border-[#00A3FF] border-t-transparent rounded-full animate-spin" />
     </div>
   );
@@ -55,11 +59,13 @@ function PageLoader() {
 
 function AppRoutes() {
   return (
+    <ErrorBoundary>
     <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/" element={<Welcome />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/nexon-ai" element={<NexonAI />} />
 
         {/* Public guest-preview routes */}
         <Route element={<Layout />}>
@@ -70,13 +76,13 @@ function AppRoutes() {
           <Route path="/events/:id" element={<EventDetail />} />
           <Route path="/company/:id" element={<CompanyProfile />} />
           <Route
-  path="/search"
-  element={
-    <div className="min-h-screen bg-[#F4F7FE] p-4">
-      <UnifiedSearchResults />
-    </div>
-  }
-/>
+            path="/search"
+            element={
+              <div className="min-h-screen bg-[#F4F7FE] p-4">
+                <UnifiedSearchResults />
+              </div>
+            }
+          />
           <Route path="/companies" element={<Companies />} />
         </Route>
 
@@ -101,6 +107,7 @@ function AppRoutes() {
           <Route path="/settings/help" element={<HelpSupport />} />
           <Route path="/settings/terms" element={<PolicySettings />} />
           <Route path="/settings/privacy" element={<PolicySettings />} />
+          <Route path="/settings/nexon-memory" element={<NexonMemorySettings />} />
           <Route path="/network" element={<Network />} />
           <Route path="/premium" element={<Premium />} />
           <Route path="/profile/:id" element={<ProfileView />} />
@@ -109,15 +116,15 @@ function AppRoutes() {
           <Route path="/messages" element={<Messages />} />
           <Route path="/messages/:userId" element={<ChatDetail />} />
           <Route path="/submit-feedback" element={<SubmitFeedback />} />
-          <Route path="/nexon-ai" element={<NexonAI />} />
           <Route path="/events/:id/manage" element={<ManageEvent />} />
         </Route>
 
-        <Route path="*" element={<Navigate to="/" replace />} />
         <Route path="/UserGuide" element={<Terms />} />
         <Route path="/UserGuide/:slug" element={<Terms />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
+    </ErrorBoundary>
   );
 }
 
@@ -126,7 +133,9 @@ export default function App() {
     <AuthProvider>
       <SocketProvider>
         <BrowserRouter>
-          <AppRoutes />
+          <VoiceWakeProvider>
+            <AppRoutes />
+          </VoiceWakeProvider>
         </BrowserRouter>
       </SocketProvider>
     </AuthProvider>

@@ -2,7 +2,7 @@ const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000')
   .replace(/\/+$/, '')
   .replace(/\/api$/i, '');
 
-async function request(path, { method = 'GET', body, token, formData } = {}) {
+async function request(path, { method = 'GET', body, token, formData, signal } = {}) {
   const headers = {};
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -18,6 +18,7 @@ async function request(path, { method = 'GET', body, token, formData } = {}) {
     method,
     headers,
     body: requestBody,
+    signal,
   });
 
   const data = await res.json().catch(() => ({}));
@@ -38,16 +39,17 @@ export const api = {
   toggleFollow: (id, token) => request(`/api/social/follow/${id}`, { method: 'POST', token }),
   getUserById: (id, token) => request(`/api/social/user/${id}`, { token }),
   getSuggestions: (token) => request('/api/social/suggestions', { token }),
-  // getPosts: (token) => request('/api/social/posts', { token }),
   getAllJobs: (token) => request('/api/social/jobs', { token }),
   getMyApplications: (token) =>
-  request('/api/social/applications/my', { token }),
-// Feedback
-submitFeedback: (formData, token) =>
-  request('/api/feedback', { method: 'POST', formData, token }),
-getMyFeedback: (token) => request('/api/feedback/my', { token }),
-getMySavedPosts: (token) =>
-  request('/api/social/posts/saved/my', { token }),
+    request('/api/social/applications/my', { token }),
+
+  // Feedback
+  submitFeedback: (formData, token) =>
+    request('/api/feedback', { method: 'POST', formData, token }),
+  getMyFeedback: (token) => request('/api/feedback/my', { token }),
+
+  getMySavedPosts: (token) =>
+    request('/api/social/posts/saved/my', { token }),
   getPosts: (token, tab = 'foryou') => request(`/api/social/posts?tab=${tab}`, { token }),
   getPostById: (id, token) => request(`/api/social/posts/${id}`, { token }),
   markPostSeen: (id, token) =>
@@ -84,6 +86,7 @@ getMySavedPosts: (token) =>
     request('/api/auth/deactivate', { method: 'POST', token }),
   deleteAccount: (token) =>
     request('/api/auth/account', { method: 'DELETE', token }),
+
   getMyBusiness: (token) => request('/api/social/business/my', { token }),
   registerBusiness: (data, token) => request('/api/social/business/register', { method: 'POST', body: data, token }),
   getBusinessDashboard: (token) => request('/api/social/business/dashboard', { token }),
@@ -96,12 +99,14 @@ getMySavedPosts: (token) =>
   addJobComment: (id, text, token) => request(`/api/social/jobs/${id}/comment`, { method: 'POST', body: { text }, token }),
   shareJob: (id, token) => request(`/api/social/jobs/${id}/share`, { method: 'PUT', token }),
   submitApplication: (jobId, data, token) => request(`/api/social/jobs/${jobId}/apply`, { method: 'POST', body: data, token }),
+
   getStories: (token) => request('/api/social/stories', { token }),
   getStoriesByUser: (userId, token) =>
     request(`/api/social/stories/user/${userId}`, { token }),
   getStoryById: (id, token) => request(`/api/social/stories/${id}`, { token }),
   getNetwork: (token) => request('/api/social/network', { token }),
   updateProfile: (data, token) => request('/api/auth/update-profile', { method: 'PUT', body: data, token }),
+
   createStoryUploadSignature: (mediaType, token) =>
     request('/api/social/stories/upload-signature', {
       method: 'POST',
@@ -210,6 +215,29 @@ getMySavedPosts: (token) =>
   getBusinessProfile: (id, token) => request(`/api/social/business/${id}/profile`, { token }),
   toggleBusinessFollow: (id, token) =>
     request(`/api/social/business/${id}/follow`, { method: 'POST', token }),
+
+  // Nexon AI
+  nexonAiChat: ({ message, history = [], webSearch = false, platformSearch = true, language = 'en', conversationId, signal } = {}, token) =>
+    request('/api/nexon-ai/chat', {
+      method: 'POST',
+      body: { message, history, webSearch, platformSearch, language, conversationId },
+      token,
+      signal,
+    }),
+  nexonAiConversations: (token) =>
+    request('/api/nexon-ai/conversations', { token }),
+  nexonAiConversation: (id, token) =>
+    request(`/api/nexon-ai/conversations/${id}`, { token }),
+  nexonAiDeleteConversation: (id, token) =>
+    request(`/api/nexon-ai/conversations/${id}`, { method: 'DELETE', token }),
+  nexonAiMemories: (token) =>
+    request('/api/nexon-ai/memories', { token }),
+  nexonAiCreateMemory: (memory, token) =>
+    request('/api/nexon-ai/memories', { method: 'POST', body: memory, token }),
+  nexonAiDeleteMemory: (id, token) =>
+    request(`/api/nexon-ai/memories/${id}`, { method: 'DELETE', token }),
+  nexonAiClearMemories: (token) =>
+    request('/api/nexon-ai/memories', { method: 'DELETE', token }),
 };
 
 async function uploadCloudinaryResource(file, token, folder, resourceType) {
