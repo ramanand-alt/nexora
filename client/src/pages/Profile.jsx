@@ -430,14 +430,19 @@ export default function Profile() {
               </div>
             </div>
           </div>
-
-          {/* Meta info */}
-          {/* <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-xs text-blue-200 mb-4">
-            
-            {profile.mobile && (
-              <span className="flex items-center gap-1"><Calendar size={11} /> Joined {profile.joinedAt}</span>
+          
+          {/* ABOUT ME SECTION */}
+          <div className="py-5">
+            {profile.bio?.trim() ? (
+              <p className="text-sm sm:text-[15px] text-gray-600 leading-7 whitespace-pre-wrap break-words">
+                {profile.bio}
+              </p>
+            ) : (
+              <p className="text-sm text-gray-400 italic">
+                No bio added yet.
+              </p>
             )}
-          </div> */}
+          </div>
 
           {/* NAV BAR */}
           <nav className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl p-1.5 sm:p-2 flex items-center gap-1 sm:gap-1.5">
@@ -862,10 +867,6 @@ export default function Profile() {
                   <div>
                     <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Company</label>
                     <input type="text" value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Short Bio ({(formData.bio || '').length}/200)</label>
-                    <textarea value={formData.bio || ''} onChange={e => setFormData({...formData, bio: e.target.value.slice(0, 200)})} rows={3} maxLength={200} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none resize-none" />
                   </div>
                   <div className="md:col-span-2">
                     <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Hometown</label>
