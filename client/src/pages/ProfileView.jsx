@@ -1,11 +1,11 @@
 // client/src/pages/ProfileView.jsx
-import { useEffect, useState, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Mail, MapPin, Calendar, GraduationCap, Globe, Building2,
   ShieldCheck, Bell, Settings, Code2, ArrowLeft,
-  UserPlus, UserCheck, Users, Loader2, ShieldBan, Star, Briefcase,
+  UserPlus, UserCheck, Users, Loader2, ShieldBan, Star, Briefcase, MessageCircle, Gavel,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -33,6 +33,7 @@ const staggerContainer = { hidden: { opacity: 0 }, visible: { opacity: 1, transi
 export default function ProfileView() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user: currentUser } = useAuth();
   const token = localStorage.getItem('nexora_token');
 
@@ -46,6 +47,14 @@ export default function ProfileView() {
   const [mutuals, setMutuals] = useState([]);
   const [posts, setPosts] = useState([]);
   const [postsLoading, setPostsLoading] = useState(true);
+  const [ratingsData, setRatingsData] = useState({ summary: { average: 0, count: 0 }, ratings: [] });
+  const [judgeInviting, setJudgeInviting] = useState(false);
+  const [judgeMessage, setJudgeMessage] = useState('');
+  const reviewsRef = useRef(null);
+
+  const scrollToReviews = () => {
+    reviewsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   // ✅ Main profile fetch — merged
   const fetchProfile = useCallback(async () => {
@@ -93,6 +102,17 @@ export default function ProfileView() {
     fetchPosts();
   }, [id, currentUser, navigate, fetchProfile, fetchPosts]);
 
+  useEffect(() => {
+    if (!id) return;
+    let cancelled = false;
+    api.getUserRatings(id, token)
+      .then((response) => {
+        if (!cancelled) setRatingsData(response || { summary: { average: 0, count: 0 }, ratings: [] });
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [id, token]);
+
   const handleFollowToggle = async () => {
     try {
       const prev = isFollowing;
@@ -138,6 +158,21 @@ export default function ProfileView() {
 
   const handlePostDelete = (postId) => {
     setPosts((prev) => prev.filter((post) => String(post._id) !== String(postId)));
+  };
+
+  const handleInviteJudge = async () => {
+    const eventId = searchParams.get('fromJudgeInvite');
+    if (!eventId) return;
+    setJudgeInviting(true);
+    setJudgeMessage('');
+    try {
+      await api.inviteJudge(eventId, id, token);
+      setJudgeMessage('Judge invitation sent.');
+    } catch (err) {
+      setJudgeMessage(err.message || 'Could not send judge invitation.');
+    } finally {
+      setJudgeInviting(false);
+    }
   };
 
   if (loading) {
@@ -216,11 +251,15 @@ export default function ProfileView() {
               <p className="text-[#00A3FF] text-xs font-semibold mt-0.5">
                 {profile.occupation || 'Nexora Member'} {profile.company ? `• ${profile.company}` : ''}
               </p>
-              <div className="flex items-center gap-1 mt-1">
-                <Star size={12} className="text-amber-400 fill-amber-400" />
-                <span className="text-white text-xs font-bold">{profile.ratingSummary?.average || 0}</span>
-                <span className="text-blue-200 text-[10px]">({profile.ratingSummary?.count || 0} ratings)</span>
-              </div>
+              <button type="button" onClick={scrollToReviews} title="View reviews" className="flex items-center gap-1.5 mt-1 hover:opacity-80 transition">
+                <div className="flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map((number) => (
+                    <Star key={number} size={12} className={number <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-white/30'} />
+                  ))}
+                </div>
+                <span className="text-white text-xs font-bold">{ratingsData.summary.average || 0}</span>
+                <span className="text-blue-200 text-[10px]">({ratingsData.summary.count || 0} reviews)</span>
+              </button>
               <div className="flex items-center gap-3 mt-2 text-blue-200 text-[10px]">
                 <span className="flex items-center gap-1"><Mail size={12} /> {profile.email}</span>
               </div>
@@ -233,6 +272,23 @@ export default function ProfileView() {
 
           <div className="mt-4 flex flex-col gap-3">
             <div className="flex gap-2">
+              {searchParams.get('fromJudgeInvite') && (
+                <button
+                  type="button"
+                  onClick={handleInviteJudge}
+                  disabled={judgeInviting}
+                  className="flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
+                >
+                  <Gavel size={16} /> {judgeInviting ? 'Sending…' : 'Add as Judge'}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => navigate(`/messages/${id}`)}
+                className="flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
+              >
+                <MessageCircle size={16} /> Message
+              </button>
               <button
                 onClick={handleFollowToggle}
                 disabled={isBlocked || blockBusy}
@@ -261,6 +317,9 @@ export default function ProfileView() {
                   : 'Not connected'}
               </span>
             </div>
+            {judgeMessage && (
+              <p className="text-center text-xs font-semibold text-blue-100">{judgeMessage}</p>
+            )}
           </div>
         </div>
       </div>
@@ -445,6 +504,56 @@ export default function ProfileView() {
             </motion.div>
           )}
 
+          <motion.div ref={reviewsRef} variants={fadeInUp} className="scroll-mt-24 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+              <Star size={18} className="text-amber-400 fill-amber-400" /> Ratings &amp; Reviews
+            </h2>
+            <div className="flex items-center gap-3 mb-4">
+              <div className="flex items-center gap-0.5">
+                {[1, 2, 3, 4, 5].map((number) => (
+                  <Star key={number} size={18} className={number <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-gray-300'} />
+                ))}
+              </div>
+              <p className="text-sm font-bold text-gray-900">{ratingsData.summary.average || 0}</p>
+              <p className="text-xs text-gray-500">({ratingsData.summary.count || 0} reviews)</p>
+            </div>
+            {ratingsData.ratings.length === 0 ? (
+              <p className="text-xs text-gray-400 italic">No reviews yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {ratingsData.ratings.map((rating) => (
+                  <div key={rating._id} className="border-b border-gray-50 pb-3 last:border-0 last:pb-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <img
+                        src={rating.rater?.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(rating.rater?.name || 'User')}`}
+                        alt=""
+                        className="w-8 h-8 rounded-full border border-gray-200"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/profile/${rating.rater?._id}`)}
+                        className="truncate text-xs font-bold text-gray-800 hover:text-[#00A3FF]"
+                      >
+                        {rating.rater?.name || 'User'}
+                      </button>
+                      <div className="ml-auto flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((number) => (
+                          <Star key={number} size={11} className={number <= rating.stars ? 'text-amber-400 fill-amber-400' : 'text-gray-300'} />
+                        ))}
+                      </div>
+                    </div>
+                    {rating.review && <p className="pl-10 text-xs text-gray-600 whitespace-pre-wrap">{rating.review}</p>}
+                    {rating.createdAt && (
+                      <p className="pl-10 mt-1 text-[10px] text-gray-400">
+                        {new Date(rating.createdAt).toLocaleDateString()}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </motion.div>
+
           {/* === POSTS === */}
           <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -488,6 +597,9 @@ export default function ProfileView() {
               <MapPin size={18} className="text-[#00A3FF]" /> Location
             </h2>
             <p className="text-sm text-gray-600 leading-relaxed">{profile.address || 'Location not provided'}</p>
+            {profile.hometown && (
+              <p className="mt-2 text-xs text-gray-500">Hometown: <span className="font-semibold text-gray-700">{profile.hometown}</span></p>
+            )}
           </motion.div>
 
           <motion.div variants={fadeInUp} className="bg-gradient-to-br from-[#031A4A] to-[#003B99] rounded-2xl p-6 shadow-lg text-white relative overflow-hidden">

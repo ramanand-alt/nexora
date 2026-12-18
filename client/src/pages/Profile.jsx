@@ -65,6 +65,7 @@ export default function Profile() {
     summary: { average: 0, count: 0 },
     ratings: [],
   });
+  const reviewsRef = useRef(null);
 
   const [imageToCrop, setImageToCrop] = useState(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -73,21 +74,20 @@ export default function Profile() {
   const [showCropper, setShowCropper] = useState(false);
 
   useEffect(() => {
-    if (user) {
-      setLocalUser(user);
+    if (localUser) {
       setFormData({
-        name: user.name || '', profileImageUrl: user.profileImageUrl || '', mobile: user.mobile || '',
-        address: user.address || '', education: user.education || '', occupation: user.occupation || '',
-        company: user.company || '', website: user.website || '', skills: user.skills ? user.skills.join(', ') : '',
-        linkedinUrl: user.linkedinUrl || '', githubUrl: user.githubUrl || '', bio: user.bio || '',
-        hometown: user.hometown || '',
-        educations: Array.isArray(user.educations) ? user.educations : [],
-        experiences: Array.isArray(user.experiences) ? user.experiences : [],
-        hobbies: Array.isArray(user.hobbies) ? user.hobbies : [],
-        socialLinks: Array.isArray(user.socialLinks) ? user.socialLinks : [],
+        name: localUser.name || '', profileImageUrl: localUser.profileImageUrl || '', mobile: localUser.mobile || '',
+        address: localUser.address || '', education: localUser.education || '', occupation: localUser.occupation || '',
+        company: localUser.company || '', website: localUser.website || '', skills: localUser.skills ? localUser.skills.join(', ') : '',
+        linkedinUrl: localUser.linkedinUrl || '', githubUrl: localUser.githubUrl || '', bio: localUser.bio || '',
+        hometown: localUser.hometown || '',
+        educations: Array.isArray(localUser.educations) ? localUser.educations : [],
+        experiences: Array.isArray(localUser.experiences) ? localUser.experiences : [],
+        hobbies: Array.isArray(localUser.hobbies) ? localUser.hobbies : [],
+        socialLinks: Array.isArray(localUser.socialLinks) ? localUser.socialLinks : [],
       });
     }
-  }, [user]);
+  }, [localUser]);
 
   useEffect(() => {
     if (!token) return;
@@ -180,6 +180,18 @@ export default function Profile() {
 
     return () => { cancelled = true; };
   }, [activeTab, token, appliedLoaded, tabRetry]);
+
+  const scrollToReviews = () => {
+    setActiveTab('About');
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      next.delete('tab');
+      return next;
+    }, { replace: true });
+    setTimeout(() => {
+      reviewsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 50);
+  };
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
@@ -385,7 +397,7 @@ export default function Profile() {
                 <span className="truncate max-w-[180px] sm:max-w-none">{profile.name}</span>
                 <ShieldCheck size={14} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0 sm:w-4 sm:h-4" />
               </h1>
-              <div className="flex items-center gap-1.5 mt-1">
+              <button type="button" onClick={scrollToReviews} title="View reviews" className="flex items-center gap-1.5 mt-1 hover:opacity-80 transition">
                 <div className="flex items-center gap-0.5">
                   {[1, 2, 3, 4, 5].map((number) => (
                     <Star key={number} size={12} className={number <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-white/30'} />
@@ -393,7 +405,7 @@ export default function Profile() {
                 </div>
                 <span className="text-white text-xs font-bold">{ratingsData.summary.average || 0}</span>
                 <span className="text-blue-200 text-[10px]">({ratingsData.summary.count || 0} ratings)</span>
-              </div>
+              </button>
               <p className="text-[#00A3FF] text-[11px] sm:text-xs font-semibold mt-0.5 truncate">
                 {profile.occupation} {profile.company ? `• ${profile.company}` : ''}
               </p>
@@ -589,7 +601,7 @@ export default function Profile() {
                     <p className="text-sm leading-relaxed text-gray-600">{profile.address}</p>
                   </motion.div>
 
-                  <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+                  <motion.div ref={reviewsRef} variants={fadeInUp} className="scroll-mt-24 bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
                     <h2 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
                       <Star size={18} className="text-amber-400 fill-amber-400" /> Ratings &amp; Reviews
                     </h2>
