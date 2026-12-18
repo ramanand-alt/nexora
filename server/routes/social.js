@@ -14,6 +14,7 @@ const upload = multer({
 const socialController = require('../controllers/socialController');
 const businessController = require('../controllers/businessController');
 const searchController = require('../controllers/searchController');
+const ratingController = require('../controllers/ratingController');
 const { requireAuth } = require('../middleware/auth');
 const { optionalAuth } = require('../middleware/optionalAuth');
 
@@ -54,6 +55,10 @@ router.get('/business/:id/posts', optionalAuth, socialController.getBusinessPost
 router.get('/business/:id/jobs', optionalAuth, socialController.getBusinessJobs);
 router.post('/business/:id/follow', requireAuth, socialController.toggleBusinessFollow);
 router.get('/user/:id', optionalAuth, socialController.getUserProfile);
+router.post('/user/:id/rate', requireAuth, ratingController.rateUser);
+router.delete('/user/:id/rate', requireAuth, ratingController.deleteRating);
+router.get('/user/:id/ratings', optionalAuth, ratingController.getUserRatings);
+router.get('/user/:id/my-rating', requireAuth, ratingController.getMyRatingOf);
 router.get('/suggestions', requireAuth, socialController.getSuggestions);
 router.get('/network', requireAuth, socialController.getNetwork);
 router.get('/notifications', requireAuth, socialController.getNotifications);

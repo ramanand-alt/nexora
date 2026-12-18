@@ -5,11 +5,12 @@ import { motion } from 'framer-motion';
 import {
   Mail, MapPin, Calendar, GraduationCap, Globe, Building2,
   ShieldCheck, Bell, Settings, Code2, ArrowLeft,
-  UserPlus, UserCheck, Users, Loader2, ShieldBan,
+  UserPlus, UserCheck, Users, Loader2, ShieldBan, Star, Briefcase,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import PostCard from '../components/PostCard';
+import RatingWidget from '../components/RatingWidget';
 
 /* ------------------------------------------------------------------
    Inline brand icons
@@ -215,11 +216,17 @@ export default function ProfileView() {
               <p className="text-[#00A3FF] text-xs font-semibold mt-0.5">
                 {profile.occupation || 'Nexora Member'} {profile.company ? `• ${profile.company}` : ''}
               </p>
+              <div className="flex items-center gap-1 mt-1">
+                <Star size={12} className="text-amber-400 fill-amber-400" />
+                <span className="text-white text-xs font-bold">{profile.ratingSummary?.average || 0}</span>
+                <span className="text-blue-200 text-[10px]">({profile.ratingSummary?.count || 0} ratings)</span>
+              </div>
               <div className="flex items-center gap-3 mt-2 text-blue-200 text-[10px]">
                 <span className="flex items-center gap-1"><Mail size={12} /> {profile.email}</span>
               </div>
               <div className="flex items-center gap-3 mt-1 text-blue-200 text-[10px]">
                 <span className="flex items-center gap-1"><MapPin size={12} /> {profile.address || 'Location not set'}</span>
+                {profile.hometown && <span className="flex items-center gap-1"><MapPin size={12} /> {profile.hometown}</span>}
               </div>
             </div>
           </div>
@@ -316,15 +323,21 @@ export default function ProfileView() {
               <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Professional Details
             </h2>
             <div className="space-y-4">
-              <div className="flex items-start gap-4">
-                <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
-                  <GraduationCap size={20} className="text-blue-600" />
+              {Array.isArray(profile.educations) && profile.educations.length > 0 ? profile.educations.map((education, index) => (
+                <div key={index} className="flex items-start gap-4">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0"><GraduationCap size={20} className="text-blue-600" /></div>
+                  <div>
+                    <h4 className="text-sm font-bold text-gray-900">{education.level}{education.field ? ` — ${education.field}` : ''}</h4>
+                    <p className="text-xs text-gray-500">{education.institution}</p>
+                    {(education.startYear || education.endYear) && <p className="text-[11px] text-gray-400">{education.startYear}{education.startYear && (education.currentlyStudying || education.endYear) ? ' – ' : ''}{education.currentlyStudying ? 'Present' : education.endYear}</p>}
+                  </div>
                 </div>
-                <div>
-                  <h4 className="text-sm font-bold text-gray-900">{profile.education || 'Not provided'}</h4>
-                  <p className="text-xs text-gray-500">Highest Education</p>
+              )) : (
+                <div className="flex items-start gap-4">
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0"><GraduationCap size={20} className="text-blue-600" /></div>
+                  <div><h4 className="text-sm font-bold text-gray-900">{profile.education || 'Not provided'}</h4><p className="text-xs text-gray-500">Highest Education</p></div>
                 </div>
-              </div>
+              )}
 
               {profile.company && (
                 <div className="flex items-start gap-4">
@@ -383,6 +396,17 @@ export default function ProfileView() {
                   </div>
                 </div>
               )}
+              {Array.isArray(profile.experiences) && profile.experiences.map((experience, index) => (
+                <div key={index} className="flex items-start gap-4">
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center shrink-0"><Briefcase size={20} className="text-amber-600" /></div>
+                  <div>
+                    <h4 className="text-sm font-bold text-gray-900">{experience.title}</h4>
+                    <p className="text-xs text-gray-500">{experience.company}{experience.location ? ` • ${experience.location}` : ''}</p>
+                    {(experience.startDate || experience.endDate) && <p className="text-[11px] text-gray-400">{experience.startDate}{experience.startDate && (experience.current || experience.endDate) ? ' – ' : ''}{experience.current ? 'Present' : experience.endDate}</p>}
+                    {experience.description && <p className="mt-1 text-xs text-gray-600 whitespace-pre-wrap">{experience.description}</p>}
+                  </div>
+                </div>
+              ))}
             </div>
           </motion.div>
 
@@ -396,6 +420,26 @@ export default function ProfileView() {
                   <span key={i} className="bg-[#E6F0FF] text-[#0055FF] px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5">
                     <Code2 size={12} /> {skill}
                   </span>
+                ))}
+              </div>
+            </motion.div>
+          )}
+          {Array.isArray(profile.hobbies) && profile.hobbies.length > 0 && (
+            <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Hobbies</h2>
+              <div className="flex flex-wrap gap-2">
+                {profile.hobbies.map((hobby, index) => <span key={index} className="bg-amber-50 text-amber-700 px-3 py-1.5 rounded-lg text-xs font-bold">{hobby}</span>)}
+              </div>
+            </motion.div>
+          )}
+          {Array.isArray(profile.socialLinks) && profile.socialLinks.length > 0 && (
+            <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
+              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Social Links</h2>
+              <div className="flex flex-wrap gap-2">
+                {profile.socialLinks.map((link, index) => link.url && (
+                  <a key={index} href={link.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-xs font-bold text-[#00A3FF] bg-blue-50 px-3 py-1.5 rounded-lg hover:bg-blue-100">
+                    {link.platform || 'Link'}
+                  </a>
                 ))}
               </div>
             </motion.div>
@@ -434,6 +478,11 @@ export default function ProfileView() {
         </div>
 
         <div className="space-y-6">
+          <RatingWidget
+            userId={profile._id}
+            token={token}
+            canRate={Boolean(token && String(currentUser?.id || currentUser?._id) !== String(profile._id))}
+          />
           <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
               <MapPin size={18} className="text-[#00A3FF]" /> Location

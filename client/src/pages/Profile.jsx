@@ -6,7 +6,7 @@ import {
   Mail, MapPin, Calendar, GraduationCap, Globe, Building2, Camera,
   ShieldCheck, Settings, Crown, Code2,
   Edit3, X, Loader2, Save, Briefcase, Link as LinkIcon,
-  Eye, LayoutDashboard, User, BookmarkCheck,
+  Eye, LayoutDashboard, User, BookmarkCheck, Plus, Star,
   BriefcaseBusiness, Clock, CheckCircle, XCircle, Wallet,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -61,6 +61,10 @@ export default function Profile() {
 
   const [localUser, setLocalUser] = useState(user);
   const [formData, setFormData] = useState({});
+  const [ratingsData, setRatingsData] = useState({
+    summary: { average: 0, count: 0 },
+    ratings: [],
+  });
 
   const [imageToCrop, setImageToCrop] = useState(null);
   const [crop, setCrop] = useState({ x: 0, y: 0 });
@@ -75,10 +79,42 @@ export default function Profile() {
         name: user.name || '', profileImageUrl: user.profileImageUrl || '', mobile: user.mobile || '',
         address: user.address || '', education: user.education || '', occupation: user.occupation || '',
         company: user.company || '', website: user.website || '', skills: user.skills ? user.skills.join(', ') : '',
-        linkedinUrl: user.linkedinUrl || '', githubUrl: user.githubUrl || '', bio: user.bio || ''
+        linkedinUrl: user.linkedinUrl || '', githubUrl: user.githubUrl || '', bio: user.bio || '',
+        hometown: user.hometown || '',
+        educations: Array.isArray(user.educations) ? user.educations : [],
+        experiences: Array.isArray(user.experiences) ? user.experiences : [],
+        hobbies: Array.isArray(user.hobbies) ? user.hobbies : [],
+        socialLinks: Array.isArray(user.socialLinks) ? user.socialLinks : [],
       });
     }
   }, [user]);
+
+  useEffect(() => {
+    if (!token) return;
+    api.me(token)
+      .then((response) => {
+        if (response?.user) {
+          setLocalUser(response.user);
+          if (setUser) setUser(response.user);
+          localStorage.setItem('nexora_user', JSON.stringify(response.user));
+        }
+      })
+      .catch(() => {});
+  }, [token, setUser]);
+
+  useEffect(() => {
+    const userId = localUser?._id || localUser?.id;
+    if (!userId || !token) return;
+    let cancelled = false;
+    api.getUserRatings(userId, token)
+      .then((response) => {
+        if (!cancelled) {
+          setRatingsData(response || { summary: { average: 0, count: 0 }, ratings: [] });
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [localUser?._id, localUser?.id, token]);
 
   useEffect(() => {
     if (token && localUser?.id) {
@@ -173,6 +209,12 @@ export default function Profile() {
     followingCount: Array.isArray(localUser.following) ? localUser.following.length : 0,
     profileImageUrl: localUser.profileImageUrl,
     coins: localUser.coins ?? 0,
+    hometown: localUser.hometown || '',
+    educations: Array.isArray(localUser.educations) ? localUser.educations : [],
+    experiences: Array.isArray(localUser.experiences) ? localUser.experiences : [],
+    hobbies: Array.isArray(localUser.hobbies) ? localUser.hobbies : [],
+    socialLinks: Array.isArray(localUser.socialLinks) ? localUser.socialLinks : [],
+    ratingSummary: localUser.ratingSummary || { average: 0, count: 0 },
   };
 
   const onFileChange = (e) => {
@@ -222,7 +264,9 @@ export default function Profile() {
         ...formData,
         skills: typeof formData.skills === 'string'
           ? formData.skills.split(',').map(s => s.trim()).filter(Boolean)
-          : formData.skills
+          : formData.skills,
+        hobbies: (formData.hobbies || []).map((hobby) => String(hobby).trim()).filter(Boolean),
+        socialLinks: (formData.socialLinks || []).filter((link) => link.platform || link.url),
       };
       const res = await api.updateProfile(payload, token);
       localStorage.setItem('nexora_user', JSON.stringify(res.user));
@@ -341,6 +385,15 @@ export default function Profile() {
                 <span className="truncate max-w-[180px] sm:max-w-none">{profile.name}</span>
                 <ShieldCheck size={14} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0 sm:w-4 sm:h-4" />
               </h1>
+              <div className="flex items-center gap-1.5 mt-1">
+                <div className="flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map((number) => (
+                    <Star key={number} size={12} className={number <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-white/30'} />
+                  ))}
+                </div>
+                <span className="text-white text-xs font-bold">{ratingsData.summary.average || 0}</span>
+                <span className="text-blue-200 text-[10px]">({ratingsData.summary.count || 0} ratings)</span>
+              </div>
               <p className="text-[#00A3FF] text-[11px] sm:text-xs font-semibold mt-0.5 truncate">
                 {profile.occupation} {profile.company ? `• ${profile.company}` : ''}
               </p>
@@ -427,10 +480,21 @@ export default function Profile() {
                       <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block"></span> Professional Details
                     </h2>
                     <div className="space-y-4">
-                      <div className="flex items-start gap-4">
-                        <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0"><GraduationCap size={20} className="text-blue-600" /></div>
-                        <div className="min-w-0"><h4 className="text-sm font-bold text-gray-900 break-words">{profile.education}</h4><p className="text-xs text-gray-500">Highest Education</p></div>
-                      </div>
+                      {profile.educations.length > 0 ? profile.educations.map((education, index) => (
+                        <div key={index} className="flex items-start gap-4">
+                          <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0"><GraduationCap size={20} className="text-blue-600" /></div>
+                          <div className="min-w-0">
+                            <h4 className="text-sm font-bold text-gray-900 break-words">{education.level}{education.field ? ` — ${education.field}` : ''}</h4>
+                            <p className="text-xs text-gray-500">{education.institution}</p>
+                            {(education.startYear || education.endYear) && <p className="text-[11px] text-gray-400">{education.startYear}{education.startYear && (education.currentlyStudying || education.endYear) ? ' – ' : ''}{education.currentlyStudying ? 'Present' : education.endYear}</p>}
+                          </div>
+                        </div>
+                      )) : (
+                        <div className="flex items-start gap-4">
+                          <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0"><GraduationCap size={20} className="text-blue-600" /></div>
+                          <div className="min-w-0"><h4 className="text-sm font-bold text-gray-900 break-words">{profile.education}</h4><p className="text-xs text-gray-500">Highest Education</p></div>
+                        </div>
+                      )}
                       {profile.company && (
                         <div className="flex items-start gap-4">
                           <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center shrink-0"><Building2 size={20} className="text-purple-600" /></div>
@@ -461,6 +525,17 @@ export default function Profile() {
                           <div className="min-w-0"><a href={profile.githubUrl} target="_blank" rel="noreferrer" className="text-sm font-bold text-[#00A3FF] hover:underline">GitHub Profile</a><p className="text-xs text-gray-500">Code Repository</p></div>
                         </div>
                       )}
+                      {profile.experiences.map((experience, index) => (
+                        <div key={index} className="flex items-start gap-4">
+                          <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center shrink-0"><Briefcase size={20} className="text-amber-600" /></div>
+                          <div className="min-w-0">
+                            <h4 className="text-sm font-bold text-gray-900 break-words">{experience.title}</h4>
+                            <p className="text-xs text-gray-500">{experience.company}{experience.location ? ` • ${experience.location}` : ''}</p>
+                            {(experience.startDate || experience.endDate) && <p className="text-[11px] text-gray-400">{experience.startDate}{experience.startDate && (experience.current || experience.endDate) ? ' – ' : ''}{experience.current ? 'Present' : experience.endDate}</p>}
+                            {experience.description && <p className="mt-1 text-xs text-gray-600 whitespace-pre-wrap">{experience.description}</p>}
+                          </div>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
@@ -478,6 +553,32 @@ export default function Profile() {
                       </div>
                     </div>
                   )}
+                  {profile.hobbies.length > 0 && (
+                    <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-100">
+                      <h2 className="text-base sm:text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                        <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block"></span> Hobbies
+                      </h2>
+                      <div className="flex flex-wrap gap-2">
+                        {profile.hobbies.map((hobby, index) => (
+                          <span key={index} className="bg-amber-50 text-amber-700 px-3 py-1.5 rounded-lg text-xs font-bold">{hobby}</span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {profile.socialLinks.length > 0 && (
+                    <div className="bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-gray-100">
+                      <h2 className="text-base sm:text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                        <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block"></span> Social Links
+                      </h2>
+                      <div className="flex flex-wrap gap-2">
+                        {profile.socialLinks.map((link, index) => link.url && (
+                          <a key={index} href={link.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-xs font-bold text-[#00A3FF] bg-blue-50 px-3 py-1.5 rounded-lg hover:bg-blue-100">
+                            <LinkIcon size={12} /> {link.platform || 'Link'}
+                          </a>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="space-y-6">
@@ -486,6 +587,43 @@ export default function Profile() {
                       <MapPin size={18} className="text-[#00A3FF]" /> Location
                     </h2>
                     <p className="text-sm leading-relaxed text-gray-600">{profile.address}</p>
+                  </motion.div>
+
+                  <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
+                    <h2 className="text-base font-bold text-gray-900 mb-3 flex items-center gap-2">
+                      <Star size={18} className="text-amber-400 fill-amber-400" /> Ratings &amp; Reviews
+                    </h2>
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="flex items-center gap-0.5">
+                        {[1, 2, 3, 4, 5].map((number) => (
+                          <Star key={number} size={18} className={number <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-gray-300'} />
+                        ))}
+                      </div>
+                      <p className="text-sm font-bold text-gray-900">{ratingsData.summary.average || 0}</p>
+                      <p className="text-xs text-gray-500">({ratingsData.summary.count || 0} ratings)</p>
+                    </div>
+                    {ratingsData.ratings.length === 0 ? (
+                      <p className="text-xs text-gray-400 italic">No reviews yet.</p>
+                    ) : (
+                      <div className="space-y-3">
+                        {ratingsData.ratings.map((rating) => (
+                          <div key={rating._id} className="border-b border-gray-50 pb-3 last:border-0 last:pb-0">
+                            <div className="flex items-center gap-2 mb-1">
+                              <img src={rating.rater?.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(rating.rater?.name || 'U')}`} alt="" className="w-7 h-7 rounded-full border border-gray-200" />
+                              <button type="button" onClick={() => navigate(`/profile/${rating.rater?._id}`)} className="truncate text-xs font-bold text-gray-800 hover:text-[#00A3FF]">
+                                {rating.rater?.name || 'User'}
+                              </button>
+                              <div className="ml-auto flex items-center gap-0.5">
+                                {[1, 2, 3, 4, 5].map((number) => (
+                                  <Star key={number} size={11} className={number <= rating.stars ? 'text-amber-400 fill-amber-400' : 'text-gray-300'} />
+                                ))}
+                              </div>
+                            </div>
+                            {rating.review && <p className="pl-9 text-xs text-gray-600 whitespace-pre-wrap">{rating.review}</p>}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </motion.div>
 
                   <motion.div variants={fadeInUp} className="bg-gradient-to-br from-[#031A4A] to-[#003B99] rounded-2xl p-5 shadow-lg text-white relative overflow-hidden">
@@ -714,21 +852,84 @@ export default function Profile() {
                     <input type="text" value={formData.company} onChange={e => setFormData({...formData, company: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />
                   </div>
                   <div className="md:col-span-2">
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Education (School, Undergraduate, Graduation)</label>
-                    <input type="text" value={formData.education} onChange={e => setFormData({...formData, education: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />
+                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Short Bio ({(formData.bio || '').length}/200)</label>
+                    <textarea value={formData.bio || ''} onChange={e => setFormData({...formData, bio: e.target.value.slice(0, 200)})} rows={3} maxLength={200} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none resize-none" />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Hometown</label>
+                    <input type="text" value={formData.hometown || ''} onChange={e => setFormData({...formData, hometown: e.target.value})} placeholder="e.g. Pokhara, Nepal" className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />
+                  </div>
+                  <div className="md:col-span-2 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">Education</label>
+                      <button type="button" onClick={() => setFormData(prev => ({ ...prev, educations: [...(prev.educations || []), { level: 'Undergraduate', institution: '', field: '', startYear: '', endYear: '', currentlyStudying: false }].slice(0, 10) }))} className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-[#00A3FF]"><Plus size={13} /> Add</button>
+                    </div>
+                    {(formData.educations || []).map((edu, index) => (
+                      <div key={index} className="grid grid-cols-1 md:grid-cols-2 gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+                        <select value={edu.level || 'Other'} onChange={e => setFormData(prev => ({ ...prev, educations: prev.educations.map((item, i) => i === index ? { ...item, level: e.target.value } : item) }))} className="bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm">
+                          {['School','High School','Undergraduate','Graduate','Post Graduate','Doctoral','Other'].map(level => <option key={level}>{level}</option>)}
+                        </select>
+                        <input value={edu.institution || ''} onChange={e => setFormData(prev => ({ ...prev, educations: prev.educations.map((item, i) => i === index ? { ...item, institution: e.target.value } : item) }))} placeholder="Institution" className="bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                        <input value={edu.field || ''} onChange={e => setFormData(prev => ({ ...prev, educations: prev.educations.map((item, i) => i === index ? { ...item, field: e.target.value } : item) }))} placeholder="Field of study" className="bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                        <div className="flex items-center gap-2">
+                          <input value={edu.startYear || ''} onChange={e => setFormData(prev => ({ ...prev, educations: prev.educations.map((item, i) => i === index ? { ...item, startYear: e.target.value } : item) }))} placeholder="Start" className="min-w-0 flex-1 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                          <input value={edu.endYear || ''} disabled={edu.currentlyStudying} onChange={e => setFormData(prev => ({ ...prev, educations: prev.educations.map((item, i) => i === index ? { ...item, endYear: e.target.value } : item) }))} placeholder="End" className="min-w-0 flex-1 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm disabled:opacity-50" />
+                        </div>
+                        <label className="md:col-span-2 flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" checked={!!edu.currentlyStudying} onChange={e => setFormData(prev => ({ ...prev, educations: prev.educations.map((item, i) => i === index ? { ...item, currentlyStudying: e.target.checked } : item) }))} /> Currently studying</label>
+                        <button type="button" onClick={() => setFormData(prev => ({ ...prev, educations: prev.educations.filter((_, i) => i !== index) }))} className="md:col-span-2 text-left text-xs font-bold text-red-500">Remove education</button>
+                      </div>
+                    ))}
                   </div>
                   <div className="md:col-span-2">
                     <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Skills (Comma separated)</label>
                     <input type="text" value={formData.skills} onChange={e => setFormData({...formData, skills: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />
                   </div>
-                  <div className="md:col-span-2">
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Experience</label>
-                    <input type="text" value={formData.bio} onChange={e => setFormData({...formData, bio: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />
+                  <div className="md:col-span-2 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">Experience</label>
+                      <button type="button" onClick={() => setFormData(prev => ({ ...prev, experiences: [...(prev.experiences || []), { title: '', company: '', location: '', startDate: '', endDate: '', current: false, description: '' }].slice(0, 15) }))} className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-[#00A3FF]"><Plus size={13} /> Add</button>
+                    </div>
+                    {(formData.experiences || []).map((exp, index) => (
+                      <div key={index} className="grid grid-cols-1 md:grid-cols-2 gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3">
+                        <input value={exp.title || ''} onChange={e => setFormData(prev => ({ ...prev, experiences: prev.experiences.map((item, i) => i === index ? { ...item, title: e.target.value } : item) }))} placeholder="Job title" className="bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                        <input value={exp.company || ''} onChange={e => setFormData(prev => ({ ...prev, experiences: prev.experiences.map((item, i) => i === index ? { ...item, company: e.target.value } : item) }))} placeholder="Company" className="bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                        <input value={exp.location || ''} onChange={e => setFormData(prev => ({ ...prev, experiences: prev.experiences.map((item, i) => i === index ? { ...item, location: e.target.value } : item) }))} placeholder="Location" className="bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                        <div className="flex gap-2">
+                          <input value={exp.startDate || ''} onChange={e => setFormData(prev => ({ ...prev, experiences: prev.experiences.map((item, i) => i === index ? { ...item, startDate: e.target.value } : item) }))} placeholder="Start" className="min-w-0 flex-1 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm" />
+                          <input value={exp.endDate || ''} disabled={exp.current} onChange={e => setFormData(prev => ({ ...prev, experiences: prev.experiences.map((item, i) => i === index ? { ...item, endDate: e.target.value } : item) }))} placeholder="End" className="min-w-0 flex-1 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm disabled:opacity-50" />
+                        </div>
+                        <label className="md:col-span-2 flex items-center gap-2 text-xs text-gray-600"><input type="checkbox" checked={!!exp.current} onChange={e => setFormData(prev => ({ ...prev, experiences: prev.experiences.map((item, i) => i === index ? { ...item, current: e.target.checked } : item) }))} /> Currently working here</label>
+                        <textarea value={exp.description || ''} onChange={e => setFormData(prev => ({ ...prev, experiences: prev.experiences.map((item, i) => i === index ? { ...item, description: e.target.value.slice(0, 500) } : item) }))} maxLength={500} rows={2} placeholder="Description" className="md:col-span-2 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm resize-none" />
+                        <button type="button" onClick={() => setFormData(prev => ({ ...prev, experiences: prev.experiences.filter((_, i) => i !== index) }))} className="md:col-span-2 text-left text-xs font-bold text-red-500">Remove experience</button>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="md:col-span-2 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-gray-700 uppercase tracking-wider">Hobbies</label>
+                      <button type="button" onClick={() => setFormData(prev => ({ ...prev, hobbies: [...(prev.hobbies || []), ''].slice(0, 20) }))} className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold text-white bg-[#00A3FF]"><Plus size={13} /> Add</button>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(formData.hobbies || []).map((hobby, index) => (
+                        <div key={index} className="flex items-center gap-1 rounded-lg border border-gray-200 bg-gray-50 px-2 py-1">
+                          <input value={hobby} onChange={e => setFormData(prev => ({ ...prev, hobbies: prev.hobbies.map((item, i) => i === index ? e.target.value : item) }))} className="w-28 bg-transparent text-sm outline-none" />
+                          <button type="button" onClick={() => setFormData(prev => ({ ...prev, hobbies: prev.hobbies.filter((_, i) => i !== index) }))} className="text-red-500"><X size={12} /></button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
                 <div className="space-y-3 pt-4 border-t border-gray-100">
                   <h3 className="text-sm font-bold text-gray-900">Social Links</h3>
+                  {(formData.socialLinks || []).map((link, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <input value={link.platform || ''} onChange={e => setFormData(prev => ({ ...prev, socialLinks: prev.socialLinks.map((item, i) => i === index ? { ...item, platform: e.target.value } : item) }))} placeholder="Platform" className="w-36 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm" />
+                      <input value={link.url || ''} onChange={e => setFormData(prev => ({ ...prev, socialLinks: prev.socialLinks.map((item, i) => i === index ? { ...item, url: e.target.value } : item) }))} placeholder="https://..." className="min-w-0 flex-1 bg-gray-50 border border-gray-200 rounded-lg px-3 py-2.5 text-sm" />
+                      <button type="button" onClick={() => setFormData(prev => ({ ...prev, socialLinks: prev.socialLinks.filter((_, i) => i !== index) }))} className="p-1 text-red-500"><X size={14} /></button>
+                    </div>
+                  ))}
+                  <button type="button" onClick={() => setFormData(prev => ({ ...prev, socialLinks: [...(prev.socialLinks || []), { platform: '', url: '' }].slice(0, 15) }))} className="flex items-center gap-1 text-xs font-bold text-[#00A3FF]"><Plus size={13} /> Add social link</button>
                   <div className="flex items-center gap-2">
                     <LinkIcon size={18} className="text-gray-400" />
                     <input type="text" placeholder="Website URL" value={formData.website} onChange={e => setFormData({...formData, website: e.target.value})} className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />

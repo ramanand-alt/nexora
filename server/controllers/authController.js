@@ -262,6 +262,12 @@ exports.login = async (req, res) => {
         linkedinUrl: user.linkedinUrl,
         githubUrl: user.githubUrl,
         bio: user.bio,
+        hometown: user.hometown,
+        educations: user.educations || [],
+        experiences: user.experiences || [],
+        hobbies: user.hobbies || [],
+        socialLinks: user.socialLinks || [],
+        ratingSummary: user.ratingSummary || { average: 0, count: 0 },
         referralCode: user.referralCode,
         coins: user.coins,
         createdAt: user.createdAt,
@@ -467,7 +473,13 @@ const ALLOWED_PROFILE_FIELDS = [
   'name', 'mobile', 'address', 'education', 'occupation',
   'skills', 'company', 'website', 'profileImageUrl',
   'linkedinUrl', 'githubUrl', 'bio', 'gender', 'dob',
+  'hometown', 'educations', 'experiences', 'hobbies', 'socialLinks',
 ];
+
+const MAX_SOCIAL_LINKS = 15;
+const MAX_HOBBIES = 20;
+const MAX_EDUCATIONS = 10;
+const MAX_EXPERIENCES = 15;
 
 exports.updateProfile = async (req, res) => {
   try {
@@ -484,6 +496,72 @@ exports.updateProfile = async (req, res) => {
     }
     if (updates.skills && !Array.isArray(updates.skills)) {
       return res.status(400).json({ error: 'skills must be an array' });
+    }
+    if (updates.bio && String(updates.bio).length > 200) {
+      return res.status(400).json({ error: 'Bio must be 200 characters or fewer' });
+    }
+    if (updates.hometown && String(updates.hometown).length > 100) {
+      return res.status(400).json({ error: 'Hometown must be 100 characters or fewer' });
+    }
+    if (updates.socialLinks !== undefined) {
+      if (!Array.isArray(updates.socialLinks)) {
+        return res.status(400).json({ error: 'socialLinks must be an array' });
+      }
+      const cleaned = updates.socialLinks
+        .filter((link) => link && (link.platform || link.url))
+        .map((link) => ({
+          platform: String(link.platform || '').trim().slice(0, 40),
+          url: String(link.url || '').trim().slice(0, 300),
+        }))
+        .filter((link) => link.platform || link.url)
+        .slice(0, MAX_SOCIAL_LINKS);
+      updates.socialLinks = cleaned.map((link) => ({
+        ...link,
+        url: link.url && !/^https?:\/\//i.test(link.url) ? `https://${link.url}` : link.url,
+      }));
+    }
+    if (updates.hobbies !== undefined) {
+      if (!Array.isArray(updates.hobbies)) {
+        return res.status(400).json({ error: 'hobbies must be an array' });
+      }
+      updates.hobbies = updates.hobbies
+        .map((hobby) => String(hobby || '').trim().slice(0, 60))
+        .filter(Boolean)
+        .slice(0, MAX_HOBBIES);
+    }
+    if (updates.educations !== undefined) {
+      if (!Array.isArray(updates.educations)) {
+        return res.status(400).json({ error: 'educations must be an array' });
+      }
+      const allowedLevels = ['School', 'High School', 'Undergraduate', 'Graduate', 'Post Graduate', 'Doctoral', 'Other'];
+      updates.educations = updates.educations
+        .filter((item) => item && (item.institution || item.level || item.field))
+        .slice(0, MAX_EDUCATIONS)
+        .map((item) => ({
+          level: allowedLevels.includes(item.level) ? item.level : 'Other',
+          institution: String(item.institution || '').trim().slice(0, 150),
+          field: String(item.field || '').trim().slice(0, 120),
+          startYear: String(item.startYear || '').trim().slice(0, 10),
+          endYear: String(item.endYear || '').trim().slice(0, 10),
+          currentlyStudying: Boolean(item.currentlyStudying),
+        }));
+    }
+    if (updates.experiences !== undefined) {
+      if (!Array.isArray(updates.experiences)) {
+        return res.status(400).json({ error: 'experiences must be an array' });
+      }
+      updates.experiences = updates.experiences
+        .filter((item) => item && (item.title || item.company))
+        .slice(0, MAX_EXPERIENCES)
+        .map((item) => ({
+          title: String(item.title || '').trim().slice(0, 120),
+          company: String(item.company || '').trim().slice(0, 120),
+          location: String(item.location || '').trim().slice(0, 100),
+          startDate: String(item.startDate || '').trim().slice(0, 20),
+          endDate: String(item.endDate || '').trim().slice(0, 20),
+          current: Boolean(item.current),
+          description: String(item.description || '').trim().slice(0, 500),
+        }));
     }
     if (updates.dob && updates.address && updates.mobile && !updates.mobile.startsWith('g_')) {
       updates.needsProfileCompletion = false;

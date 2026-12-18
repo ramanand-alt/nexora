@@ -33,7 +33,37 @@ const userSchema = new mongoose.Schema(
     profileImageUrl: { type: String },
     linkedinUrl: { type: String },
     githubUrl: { type: String },
-    bio: { type: String },
+    bio: { type: String, maxlength: 200, trim: true },
+    hometown: { type: String, trim: true, maxlength: 100 },
+    educations: [{
+      level: {
+        type: String,
+        enum: ['School', 'High School', 'Undergraduate', 'Graduate', 'Post Graduate', 'Doctoral', 'Other'],
+      },
+      institution: { type: String, trim: true },
+      field: { type: String, trim: true },
+      startYear: { type: String, trim: true },
+      endYear: { type: String, trim: true },
+      currentlyStudying: { type: Boolean, default: false },
+    }],
+    experiences: [{
+      title: { type: String, trim: true },
+      company: { type: String, trim: true },
+      location: { type: String, trim: true },
+      startDate: { type: String, trim: true },
+      endDate: { type: String, trim: true },
+      current: { type: Boolean, default: false },
+      description: { type: String, trim: true, maxlength: 500 },
+    }],
+    hobbies: [{ type: String, trim: true, maxlength: 60 }],
+    socialLinks: [{
+      platform: { type: String, trim: true, maxlength: 40 },
+      url: { type: String, trim: true, maxlength: 300 },
+    }],
+    ratingSummary: {
+      average: { type: Number, default: 0, min: 0, max: 5 },
+      count: { type: Number, default: 0 },
+    },
 
     followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     following: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
@@ -41,7 +71,7 @@ const userSchema = new mongoose.Schema(
     notifications: [{
   type: {
     type: String,
-    enum: ['follow', 'like', 'comment', 'share', 'suggestion', 'system', 'feedback', 'event_judge_invite', 'event_judge_accepted', 'event_judge_declined', 'event_result'],
+    enum: ['follow', 'like', 'comment', 'share', 'suggestion', 'system', 'feedback', 'rating', 'event_judge_invite', 'event_judge_accepted', 'event_judge_declined', 'event_result'],
   },
   sender: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   message: String,

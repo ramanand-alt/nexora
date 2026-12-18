@@ -61,20 +61,26 @@ app.use(express.json({ limit: '1mb' }));
 // FIX: rate-limit auth + OTP endpoints
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: process.env.NODE_ENV === 'production' ? 30 : 300,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => process.env.NODE_ENV !== 'production' && req.method === 'OPTIONS',
+  message: { error: 'Too many attempts. Please wait a few minutes and try again.' },
 });
 const otpLimiter = rateLimit({
   windowMs: 10 * 60 * 1000,
-  max: 5,
+  max: process.env.NODE_ENV === 'production' ? 5 : 100,
+  standardHeaders: true,
+  legacyHeaders: false,
   message: { error: 'Too many OTP requests. Try again in a few minutes.' },
 });
 
 app.get('/', (_req, res) => res.json({ ok: true, service: 'Nexora API' }));
 
 app.use('/api/auth/request-otp', otpLimiter);
-app.use('/api/auth', authLimiter, require('./routes/auth'));
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/google', authLimiter);
+app.use('/api/auth', require('./routes/auth'));
 app.use('/api/chat', require('./routes/chat'));
 app.use('/api/social', require('./routes/social'));
 app.use('/api/feedback', require('./routes/feedback'));
