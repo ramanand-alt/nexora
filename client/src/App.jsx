@@ -33,7 +33,7 @@ const ChatDetail    = lazy(() => import('./pages/ChatDetail'));
 const SubmitFeedback = lazy(() => import('./pages/SubmitFeedback'));
 const Wallet        = lazy(() => import('./pages/Wallet'));
 const JobDetails    = lazy(() => import('./pages/JobDetails'));
-const Work          = lazy(() => import('./pages/Work'));
+const Opportunity          = lazy(() => import('./pages/Opportunity'));
 const ApplyJob      = lazy(() => import('./pages/ApplyJob'));
 const Business      = lazy(() => import('./pages/Business'));
 const Notifications = lazy(() => import('./pages/Notifications'));
@@ -69,7 +69,7 @@ function AppRoutes() {
         {/* Public guest-preview routes */}
         <Route element={<Layout />}>
           <Route path="/discover" element={<Discover />} />
-          <Route path="/work" element={<Work />} />
+          <Route path="/opportunity" element={<Opportunity />} />
           <Route path="/events" element={<EventList />} />
           <Route path="/events/:id" element={<EventDetail />} />
           <Route path="/company/:id" element={<CompanyProfile />} />

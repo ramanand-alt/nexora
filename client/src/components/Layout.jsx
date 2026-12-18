@@ -20,7 +20,7 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 const DESKTOP_TABS = [
   // { icon: HomeIcon, label: 'Home', path: '/home' },
   { icon: Compass, label: 'Discover', path: '/discover' },
-  { icon: Briefcase, label: 'Work', path: '/work' },
+  { icon: Briefcase, label: 'Opportunity', path: '/Opportunity' },
   { icon: User, label: 'Profile', path: '/profile' },
   { icon: Bell, label: 'Notifications', path: '/notifications' },
   { icon: Bot, label: 'Nexon AI', path: '/nexon-ai' },
@@ -30,7 +30,7 @@ const DESKTOP_TABS = [
 const MOBILE_TABS = [
   // { icon: HomeIcon, label: 'Home', path: '/home' },
   { icon: Compass, label: 'Discover', path: '/discover' },
-  { icon: Briefcase, label: 'Work', path: '/work' },
+  { icon: Briefcase, label: 'Opportunity', path: '/Opportunity' },
   { icon: Bell, label: 'Notifications', path: '/notifications' },
   { icon: User, label: 'Profile', path: '/profile' },
 ];
