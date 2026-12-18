@@ -434,11 +434,11 @@ export default function Profile() {
           {/* ABOUT ME SECTION */}
           <div className="py-5">
             {profile.bio?.trim() ? (
-              <p className="text-sm sm:text-[15px] text-gray-600 leading-7 whitespace-pre-wrap break-words">
+              <p className="text-sm sm:text-[15px] text-blue-100 leading-7 whitespace-pre-wrap break-words">
                 {profile.bio}
               </p>
             ) : (
-              <p className="text-sm text-gray-400 italic">
+              <p className="text-sm text-blue-200/60 italic">
                 No bio added yet.
               </p>
             )}
@@ -516,12 +516,6 @@ export default function Profile() {
                         <div className="flex items-start gap-4">
                           <div className="w-10 h-10 rounded-xl bg-purple-50 flex items-center justify-center shrink-0"><Building2 size={20} className="text-purple-600" /></div>
                           <div className="min-w-0"><h4 className="text-sm font-bold text-gray-900 break-words">{profile.company}</h4><p className="text-xs text-gray-500">Company / Organization</p></div>
-                        </div>
-                      )}
-                      {profile.bio && (
-                        <div className="flex items-start gap-4">
-                          <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center shrink-0"><Briefcase size={20} className="text-amber-600" /></div>
-                          <div className="min-w-0"><h4 className="text-sm font-bold text-gray-900 break-words">{profile.bio}</h4><p className="text-xs text-gray-500">Experience</p></div>
                         </div>
                       )}
                       {profile.website && (
@@ -871,6 +865,19 @@ export default function Profile() {
                   <div className="md:col-span-2">
                     <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Hometown</label>
                     <input type="text" value={formData.hometown || ''} onChange={e => setFormData({...formData, hometown: e.target.value})} placeholder="e.g. Pokhara, Nepal" className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />
+                  </div>
+                  <div className="md:col-span-2">
+                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">
+                      Short Bio <span className="text-gray-400 normal-case font-normal">({(formData.bio || '').length}/200)</span>
+                    </label>
+                    <textarea
+                      value={formData.bio || ''}
+                      onChange={(e) => setFormData({ ...formData, bio: e.target.value.slice(0, 200) })}
+                      rows={3}
+                      maxLength={200}
+                      placeholder="Tell people a bit about yourself..."
+                      className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none resize-none"
+                    />
                   </div>
                   <div className="md:col-span-2 space-y-2">
                     <div className="flex items-center justify-between">
