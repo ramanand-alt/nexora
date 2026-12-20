@@ -27,6 +27,7 @@ const DisplaySettings = lazy(() => import('./pages/settings/DisplaySettings'));
 const HelpSupport = lazy(() => import('./pages/settings/HelpSupport'));
 const PolicySettings = lazy(() => import('./pages/settings/PolicySettings'));
 const NexonMemorySettings = lazy(() => import('./pages/settings/NexonMemorySettings'));
+const BusinessAccessSettings = lazy(() => import('./pages/settings/BusinessAccessSettings'));
 const Network       = lazy(() => import('./pages/Network'));
 const Messages      = lazy(() => import('./pages/Messages'));
 const ChatDetail    = lazy(() => import('./pages/ChatDetail'));
@@ -36,7 +37,7 @@ const JobDetails    = lazy(() => import('./pages/JobDetails'));
 const Opportunity          = lazy(() => import('./pages/Opportunity'));
 const ApplyJob      = lazy(() => import('./pages/ApplyJob'));
 const Business      = lazy(() => import('./pages/Business'));
-const Notifications = lazy(() => import('./pages/Notifications'));
+const Activities    = lazy(() => import('./pages/Activities'));
 const Premium       = lazy(() => import('./pages/Premium'));
 const PostDetails   = lazy(() => import('./pages/PostDetails'));
 const Terms = lazy(() => import('./pages/Terms'));
@@ -65,6 +66,10 @@ function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/nexon-ai" element={<NexonAI />} />
+        <Route
+          path="/notifications"
+          element={<Navigate to="/activities?tab=notifications" replace />}
+        />
 
         {/* Public guest-preview routes */}
         <Route element={<Layout />}>
@@ -94,9 +99,10 @@ function AppRoutes() {
         <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
           <Route path="/post/:id" element={<PostDetails />} />
           <Route path="/profile" element={<Profile />} />
-          <Route path="/notifications" element={<Notifications />} />
+          <Route path="/activities" element={<Activities />} />
           <Route path="/business" element={<Business />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/settings/business" element={<BusinessAccessSettings />} />
           <Route path="/settings/notifications" element={<NotificationSettings />} />
           <Route path="/settings/account" element={<AccountSettings />} />
           <Route path="/settings/blocked" element={<BlockedAccounts />} />

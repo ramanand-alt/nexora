@@ -271,14 +271,6 @@ export default function ProfileView() {
           >
             <ArrowLeft size={18} />
           </button>
-          <div className="flex items-center gap-2">
-            <button className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white hover:bg-black/60 transition" aria-label="Notifications">
-              <Bell size={16} />
-            </button>
-            <button className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white hover:bg-black/60 transition" aria-label="Settings">
-              <Settings size={16} />
-            </button>
-          </div>
         </div>
       </div>
 

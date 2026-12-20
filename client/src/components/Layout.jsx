@@ -10,7 +10,7 @@ import {
   PanelLeftOpen,
   Crown,
   LogOut,
-  Bell,
+  BellRing,
 } from 'lucide-react';
 
 import { useAuth } from '../context/AuthContext';
@@ -22,7 +22,7 @@ const DESKTOP_TABS = [
   { icon: Compass, label: 'Discover', path: '/discover' },
   { icon: Briefcase, label: 'Opportunity', path: '/Opportunity' },
   { icon: User, label: 'Profile', path: '/profile' },
-  { icon: Bell, label: 'Notifications', path: '/notifications' },
+  { icon: BellRing, label: 'Activities', path: '/activities' },
   { icon: Bot, label: 'Nexon AI', path: '/nexon-ai' },
 ];
 
@@ -31,7 +31,7 @@ const MOBILE_TABS = [
   // { icon: HomeIcon, label: 'Home', path: '/home' },
   { icon: Compass, label: 'Discover', path: '/discover' },
   { icon: Briefcase, label: 'Opportunity', path: '/Opportunity' },
-  { icon: Bell, label: 'Notifications', path: '/notifications' },
+  { icon: BellRing, label: 'Activities', path: '/activities' },
   { icon: User, label: 'Profile', path: '/profile' },
 ];
 
@@ -62,7 +62,7 @@ export default function Layout() {
   };
 
   const handleTabClick = (path) => {
-    if (['/nexon-ai', '/profile', '/notifications'].includes(path)) {
+    if (['/nexon-ai', '/profile', '/activities'].includes(path)) {
       guardAuthNavigation(path);
     } else {
       navigate(path);

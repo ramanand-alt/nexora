@@ -127,63 +127,75 @@ export default function CompanyProfile() {
 
   return (
     <div className="min-h-screen bg-[#F4F7FE] pb-24">
-      {/* HERO */}
-      <div className="bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#003B99] rounded-b-[32px] sm:rounded-b-[40px] pt-5 pb-8 px-4 relative overflow-hidden shadow-lg">
-        <div className="absolute top-6 right-0 w-56 h-56 opacity-15 pointer-events-none">
-          <img src={logo} alt="" className="w-full h-full object-contain filter blur-[3px] scale-150 translate-x-12" />
-        </div>
-
-        <div className="max-w-4xl mx-auto relative z-10">
-          <div className="flex items-center justify-between mb-6">
-            <button
-              onClick={() => navigate(-1)}
-              className="p-2 rounded-full bg-white/10 border border-white/20 text-white hover:bg-white/20 transition"
-              aria-label="Back"
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <button
-              onClick={share}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/10 border border-white/20 text-white text-xs font-bold hover:bg-white/20 transition"
-            >
-              <Share2 size={14} /> {copied ? 'Link copied' : 'Share'}
-            </button>
+      {/* BANNER */}
+      <div className="relative w-full h-40 sm:h-56 lg:h-64 bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#003B99] overflow-hidden">
+        {business.bannerUrl && (
+          <img
+            src={business.bannerUrl}
+            alt="Company banner"
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        )}
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
+        {!business.bannerUrl && (
+          <div className="absolute top-4 right-0 w-40 h-40 sm:w-56 sm:h-56 opacity-20 pointer-events-none">
+            <Building2 className="w-full h-full text-white blur-[2px] scale-150 translate-x-10" />
           </div>
+        )}
+        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between p-3 sm:p-4">
+          <button
+            onClick={() => navigate(-1)}
+            aria-label="Back"
+            className="w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center transition bg-white/15 border-white/30 text-white hover:bg-white/25 dark:bg-white/10 dark:border-white/20 dark:hover:bg-white/20"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <button
+            onClick={share}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-full backdrop-blur-md border text-white text-xs font-bold transition bg-white/15 border-white/30 hover:bg-white/25 dark:bg-white/10 dark:border-white/20 dark:hover:bg-white/20"
+          >
+            <Share2 size={14} /> {copied ? 'Link copied' : 'Share'}
+          </button>
+        </div>
+      </div>
 
+      {/* PROFILE CARD */}
+      <div className="max-w-4xl mx-auto px-4 -mt-12 sm:-mt-14 relative z-10">
+        <div className="bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-gray-100 p-4 sm:p-6">
           <div className="flex items-start gap-4">
             <img
               src={logo}
               alt={displayName}
-              className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-4 border-white/20 bg-white shrink-0 shadow-lg"
+              className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl object-cover border-4 border-white bg-white shrink-0 shadow-lg -mt-2 sm:-mt-4"
             />
             <div className="flex-1 min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-wider text-[#00A3FF] flex items-center gap-1">
                 <CheckCircle2 size={12} /> Verified Company
               </p>
-              <h1 className="text-xl sm:text-2xl font-bold text-white mt-1 truncate">{displayName}</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1 truncate">{displayName}</h1>
               {business.legalName && business.legalName !== displayName && (
-                <p className="text-xs text-blue-200 mt-0.5 truncate">{business.legalName}</p>
+                <p className="text-xs text-gray-500 mt-0.5 truncate">{business.legalName}</p>
               )}
-              <p className="text-xs text-blue-200 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <p className="text-xs text-gray-500 mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                 {business.businessCategory && <span>{business.businessCategory}</span>}
                 {business.industrySector && <><span>•</span><span>{business.industrySector}</span></>}
               </p>
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-3 gap-3">
+          <div className="mt-4 grid grid-cols-3 gap-3">
             <StatBox label="Followers" value={followerCount} icon={Users} />
             <StatBox label="Events" value={events.length} icon={Calendar} />
             <StatBox label="Posts" value={posts.length} icon={Layers} />
           </div>
 
-          <div className="mt-5 flex items-center gap-2">
+          <div className="mt-4 flex items-center gap-2">
             <button
               onClick={toggleFollow}
               className={`flex-1 py-2.5 rounded-xl text-sm font-bold transition ${
                 isFollowing
-                  ? 'bg-white/10 border border-white/20 text-white hover:bg-white/20'
-                  : 'bg-white text-[#031A4A] hover:bg-gray-100'
+                  ? 'bg-blue-50 border border-blue-100 text-[#031A4A] hover:bg-blue-100'
+                  : 'bg-[#031A4A] text-white hover:bg-[#003B99]'
               }`}
             >
               {isFollowing ? 'Following' : 'Follow'}
@@ -193,23 +205,21 @@ export default function CompanyProfile() {
                 href={business.website.startsWith('http') ? business.website : `https://${business.website}`}
                 target="_blank"
                 rel="noreferrer"
-                className="px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white text-sm font-bold hover:bg-white/20 transition flex items-center gap-1.5"
+                className="px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-gray-800 text-sm font-bold hover:bg-gray-100 transition flex items-center gap-1.5"
               >
                 <Globe size={15} /> Website
               </a>
             )}
           </div>
         </div>
-      </div>
 
-      {/* TABS */}
-      <div className="max-w-4xl mx-auto px-4 mt-4">
-        <div className="bg-white rounded-full p-1.5 flex items-center shadow-sm border border-gray-100 max-w-sm">
+        {/* TABS */}
+        <div className="mt-4 bg-white rounded-2xl border border-gray-100 shadow-sm p-1.5 flex items-center gap-1 max-w-sm">
           {TABS.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`flex-1 py-2 rounded-full text-xs font-bold transition ${
+              className={`flex-1 py-2 rounded-xl text-xs font-bold transition ${
                 tab === t.id ? 'bg-[#00A3FF] text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'
               }`}
             >
@@ -399,10 +409,10 @@ export default function CompanyProfile() {
 
 function StatBox({ label, value, icon: Icon }) {
   return (
-    <div className="bg-white/10 border border-white/20 rounded-2xl p-3 text-center backdrop-blur-sm">
+    <div className="bg-gray-50 border border-gray-100 rounded-2xl p-3 text-center">
       <Icon size={16} className="mx-auto text-[#00A3FF] mb-1" />
-      <p className="text-lg font-bold text-white leading-none">{value}</p>
-      <p className="text-[9px] uppercase tracking-wider text-blue-200 mt-1">{label}</p>
+      <p className="text-lg font-bold text-gray-900 leading-none">{value}</p>
+      <p className="text-[9px] uppercase tracking-wider text-gray-500 mt-1">{label}</p>
     </div>
   );
 }

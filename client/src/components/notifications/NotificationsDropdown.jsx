@@ -150,7 +150,7 @@ export default function NotificationsDropdown({ token, onClose }) {
         <button
           onClick={() => {
             onClose();
-            navigate('/notifications');
+            navigate('/activities?tab=notifications');
           }}
           className="w-full text-[11px] font-bold text-[#00A3FF] py-2 rounded-lg hover:bg-blue-50"
         >

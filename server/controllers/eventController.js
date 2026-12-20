@@ -5,6 +5,7 @@ const Business = require('../models/Business');
 const User = require('../models/User');
 const { includesId } = require('../utils/arrayHelpers');
 const { pushNotification } = require('../utils/notify');
+const { getUserBusinessAccess, hasPermission } = require('../utils/businessAccess');
 
 const ALLOWED_FIELDS = [
   'eventType', 'title', 'description', 'bannerUrl', 'category', 'tags',
@@ -66,14 +67,25 @@ function validateRegistrationConfiguration(payload) {
   return '';
 }
 
-async function ownedBusiness(userId) {
-  return Business.findOne({ owner: userId }).select('_id owner followers brandName');
+async function eventBusinessAccess(userId, businessId) {
+  const access = await getUserBusinessAccess(userId, businessId);
+  return access && hasPermission(access.permissions, 'events') ? access : null;
+}
+
+async function manageableEvent(userId, eventId) {
+  const event = await Event.findById(eventId);
+  if (!event) return { event: null, access: null };
+  return {
+    event,
+    access: await eventBusinessAccess(userId, event.business),
+  };
 }
 
 exports.createEvent = async (req, res) => {
   try {
-    const business = await ownedBusiness(req.userId);
-    if (!business) return res.status(403).json({ error: 'You must register a business first' });
+    const access = await eventBusinessAccess(req.userId, req.body.businessId);
+    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
+    const business = access.business;
     const payload = pick(req.body);
     const configurationError = validateRegistrationConfiguration(payload);
     if (configurationError) return res.status(400).json({ error: configurationError });
@@ -96,10 +108,9 @@ exports.createEvent = async (req, res) => {
 
 exports.updateEvent = async (req, res) => {
   try {
-    const business = await ownedBusiness(req.userId);
-    if (!business) return res.status(403).json({ error: 'No business' });
-    const event = await Event.findOne({ _id: req.params.id, business: business._id });
-    if (!event) return res.status(404).json({ error: 'Event not found or not yours' });
+    const { event, access } = await manageableEvent(req.userId, req.params.id);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
     const payload = pick(req.body);
     const configurationError = validateRegistrationConfiguration(payload);
     if (configurationError) return res.status(400).json({ error: configurationError });
@@ -117,10 +128,10 @@ exports.updateEvent = async (req, res) => {
 
 exports.deleteEvent = async (req, res) => {
   try {
-    const business = await ownedBusiness(req.userId);
-    if (!business) return res.status(403).json({ error: 'No business' });
-    const event = await Event.findOneAndDelete({ _id: req.params.id, business: business._id });
-    if (!event) return res.status(404).json({ error: 'Event not found or not yours' });
+    const { event, access } = await manageableEvent(req.userId, req.params.id);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
+    await event.deleteOne();
     await Promise.all([
       EventRegistration.deleteMany({ event: event._id }),
       EventScore.deleteMany({ event: event._id }),
@@ -133,9 +144,9 @@ exports.deleteEvent = async (req, res) => {
 
 exports.getMyEvents = async (req, res) => {
   try {
-    const business = await ownedBusiness(req.userId);
-    if (!business) return res.json([]);
-    const events = await Event.find({ business: business._id }).sort({ createdAt: -1 });
+    const access = await eventBusinessAccess(req.userId, req.query.businessId);
+    if (!access) return res.json([]);
+    const events = await Event.find({ business: access.business._id }).sort({ createdAt: -1 });
     res.json(events);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -276,10 +287,9 @@ exports.registerForEvent = async (req, res) => {
 
 exports.getEventRegistrations = async (req, res) => {
   try {
-    const business = await ownedBusiness(req.userId);
-    if (!business) return res.status(403).json({ error: 'No business' });
-    const event = await Event.findOne({ _id: req.params.id, business: business._id });
-    if (!event) return res.status(404).json({ error: 'Event not found or not yours' });
+    const { event, access } = await manageableEvent(req.userId, req.params.id);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
     const registrations = await EventRegistration.find({ event: event._id })
       .populate('user', 'name email profileImageUrl occupation')
       .sort({ createdAt: -1 });
@@ -291,10 +301,9 @@ exports.getEventRegistrations = async (req, res) => {
 
 exports.updateRegistrationStatus = async (req, res) => {
   try {
-    const business = await ownedBusiness(req.userId);
-    if (!business) return res.status(403).json({ error: 'No business' });
-    const event = await Event.findOne({ _id: req.params.id, business: business._id });
-    if (!event) return res.status(404).json({ error: 'Event not found or not yours' });
+    const { event, access } = await manageableEvent(req.userId, req.params.id);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
     if (!['Pending', 'Approved', 'Rejected', 'Cancelled'].includes(req.body.status)) {
       return res.status(400).json({ error: 'Invalid status' });
     }
@@ -312,8 +321,9 @@ exports.updateRegistrationStatus = async (req, res) => {
 
 exports.searchJudges = async (req, res) => {
   try {
-    const business = await ownedBusiness(req.userId);
-    if (!business) return res.status(403).json({ error: 'No business' });
+    const access = await eventBusinessAccess(req.userId, req.query.businessId);
+    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
+    const business = access.business;
     if (!business.followers?.length) return res.json([]);
     const filter = { _id: { $in: business.followers } };
     if (req.query.q) {
@@ -332,10 +342,10 @@ exports.searchJudges = async (req, res) => {
 
 exports.inviteJudge = async (req, res) => {
   try {
-    const business = await ownedBusiness(req.userId);
-    if (!business) return res.status(403).json({ error: 'No business' });
-    const event = await Event.findOne({ _id: req.params.id, business: business._id });
-    if (!event) return res.status(404).json({ error: 'Event not found or not yours' });
+    const { event, access } = await manageableEvent(req.userId, req.params.id);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
+    const business = access.business;
     if (!includesId(business.followers, req.params.judgeId)) {
       return res.status(403).json({ error: 'User must follow your company to be invited' });
     }
@@ -443,14 +453,13 @@ exports.getResults = async (req, res) => {
 
 exports.publishResults = async (req, res) => {
   try {
-    const business = await ownedBusiness(req.userId);
-    if (!business) return res.status(403).json({ error: 'No business' });
-    const event = await Event.findOneAndUpdate(
-      { _id: req.params.id, business: business._id },
-      { resultsPublished: true, resultsPublishedAt: new Date(), status: 'Completed' },
-      { new: true },
-    );
-    if (!event) return res.status(404).json({ error: 'Event not found or not yours' });
+    const { event, access } = await manageableEvent(req.userId, req.params.id);
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
+    event.resultsPublished = true;
+    event.resultsPublishedAt = new Date();
+    event.status = 'Completed';
+    await event.save();
     const registrations = await EventRegistration.find({ event: event._id, status: 'Approved' }).select('user');
     const recipientIds = registrations.map((item) => item.user);
     if (recipientIds.length) {

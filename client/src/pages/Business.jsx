@@ -34,6 +34,7 @@ export default function Business() {
   const [modalType, setModalType] = useState('Job'); // 'Job' or 'Internship'
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
 
   // Form State
   const initialFormState = {
@@ -50,9 +51,10 @@ export default function Business() {
     try {
       const res = await api.getMyBusiness(token);
       if (res.hasBusiness) {
-        const dashRes = await api.getBusinessDashboard(token);
+        const businessId = res.business?._id;
+        const dashRes = await api.getBusinessDashboard(token, businessId);
         setDashboardData(dashRes);
-        try { setEvents(await api.getMyEvents(token)); } catch { setEvents([]); }
+        try { setEvents(await api.getMyEvents(token, businessId)); } catch { setEvents([]); }
       } else {
         setDashboardData(null);
       }
@@ -96,6 +98,35 @@ export default function Business() {
     }
   };
 
+  const handleBannerUpload = async (e) => {
+    const file = e.currentTarget.files?.[0];
+    e.currentTarget.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      alert('Banner must be under 10 MB');
+      return;
+    }
+
+    setUploadingBanner(true);
+    try {
+      const upload = await api.uploadBusinessDoc(file, token);
+      if (!upload?.url) throw new Error('Image upload did not return a URL');
+      const result = await api.updateBusinessBanner(upload.url, token);
+      if (!result?.business) throw new Error('Business banner update did not return the updated business');
+      setDashboardData((current) =>
+        current ? { ...current, business: result.business } : current
+      );
+    } catch (err) {
+      alert(err.message || 'Banner upload failed');
+    } finally {
+      setUploadingBanner(false);
+    }
+  };
+
   const handleCreateJob = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
@@ -103,6 +134,7 @@ export default function Business() {
       const formattedData = {
         ...jobForm,
         type: modalType,
+        businessId: dashboardData?.business?._id,
         requirements: jobForm.requirements ? jobForm.requirements.split(',').map(s => s.trim()) : [],
         responsibilities: jobForm.responsibilities ? jobForm.responsibilities.split(',').map(s => s.trim()) : [],
       };
@@ -120,7 +152,11 @@ export default function Business() {
 
   const handleStatusUpdate = async (appId, status) => {
     try {
-      await api.updateApplicationStatus(appId, { status }, token);
+      await api.updateApplicationStatus(
+        appId,
+        { status, businessId: dashboardData?.business?._id },
+        token
+      );
       fetchDashboard();
     } catch (err) {
       alert('Failed to update status');
@@ -157,6 +193,10 @@ export default function Business() {
   }
 
   const { business, jobs, applications } = dashboardData;
+  const role = dashboardData.role || 'owner';
+  const permissions = dashboardData.permissions || ['full'];
+  const canManage = (scope) => role === 'owner' || permissions.includes('full') || permissions.includes(scope);
+  const isOwner = role === 'owner';
 
   // --- 2. PENDING / REJECTED STATE (Waiting for Admin Approval) ---
   if (business.status !== 'Verified') {
@@ -234,22 +274,53 @@ export default function Business() {
 
   const navItems = [
     { id: 'Overview', icon: LayoutDashboard, label: 'Dashboard' },
-    { id: 'Posts', icon: ImageIcon, label: 'Posts' },
-    { id: 'Profile', icon: Building2, label: 'Company Profile' },
-    { id: 'Jobs', icon: Briefcase, label: 'Jobs & Internships' },
-    { id: 'Events', icon: CalendarDays, label: 'Events' },
-    { id: 'Applicants', icon: Users, label: 'Applicants' },
+    ...(canManage('posts') ? [{ id: 'Posts', icon: ImageIcon, label: 'Posts' }] : []),
+    ...(isOwner ? [{ id: 'Profile', icon: Building2, label: 'Company Profile' }] : []),
+    ...(canManage('jobs') || canManage('internships')
+      ? [{ id: 'Jobs', icon: Briefcase, label: 'Jobs & Internships' }]
+      : []),
+    ...(canManage('events') ? [{ id: 'Events', icon: CalendarDays, label: 'Events' }] : []),
+    ...(canManage('applicants') ? [{ id: 'Applicants', icon: Users, label: 'Applicants' }] : []),
   ];
 
   return (
     <div className="min-h-screen bg-[#F4F7FE] pb-20 font-sans">
 
       {/* HERO SECTION */}
-      <div className="bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#003B99] rounded-b-[32px] sm:rounded-b-[40px] pt-6 sm:pt-8 pb-6 sm:pb-8 px-4 relative overflow-hidden shadow-lg">
+      <div className="relative rounded-b-[32px] sm:rounded-b-[40px] overflow-hidden shadow-lg">
+        {business.bannerUrl ? (
+          <div className="absolute inset-0">
+            <img src={business.bannerUrl} alt="Company banner" className="w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-br from-[#031A4A]/85 via-[#0A1C4F]/80 to-[#003B99]/85" />
+          </div>
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#003B99]" />
+        )}
+
         <div className="absolute top-10 right-0 w-48 h-48 sm:w-64 sm:h-64 opacity-20 pointer-events-none">
           <Building2 className="w-full h-full text-white blur-[2px] scale-150 translate-x-10" />
         </div>
 
+        {isOwner && <label
+          aria-label="Upload company banner"
+          title={uploadingBanner ? 'Uploading banner' : 'Change company banner'}
+          className="absolute top-3 right-3 z-30 cursor-pointer flex items-center gap-1.5 px-3 py-2 rounded-full bg-white/15 backdrop-blur-md border border-white/30 text-white text-xs font-bold hover:bg-white/25 dark:bg-white/10 dark:border-white/20 dark:hover:bg-white/20 transition disabled:opacity-50"
+        >
+          {uploadingBanner ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+          <span className="hidden sm:inline">
+            {uploadingBanner ? 'Uploading...' : business.bannerUrl ? 'Change Banner' : 'Upload Banner'}
+          </span>
+          <input
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleBannerUpload}
+            disabled={uploadingBanner}
+            aria-label="Upload company banner"
+          />
+        </label>}
+
+        <div className="relative pt-6 sm:pt-8 pb-6 sm:pb-8 px-4">
         <div className="max-w-6xl mx-auto relative z-10">
           {/* Top bar */}
           <div className="flex items-center justify-between mb-6 sm:mb-8">
@@ -262,9 +333,9 @@ export default function Business() {
                 <span className="text-[#00A3FF] text-[7px] tracking-[0.3em] font-semibold uppercase mt-1">Dashboard</span>
               </div>
             </div>
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2 sm:gap-3 mr-20 sm:mr-40">
               <button
-                onClick={() => navigate('/notifications')}
+                onClick={() => navigate('/activities?tab=notifications')}
                 className="relative w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition"
               >
                 <Bell size={16} className="text-white" />
@@ -301,6 +372,11 @@ export default function Business() {
                 </span>
                 {business.status === 'Verified' && (
                   <ShieldCheck size={14} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0 sm:w-4 sm:h-4" />
+                )}
+                {!isOwner && (
+                  <span className="rounded-full bg-white/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-blue-100">
+                    Manager
+                  </span>
                 )}
               </h1>
               <p className="text-[#00A3FF] text-[11px] sm:text-xs font-semibold mt-0.5 truncate">
@@ -362,6 +438,7 @@ export default function Business() {
             })}
           </nav>
         </div>
+        </div>
       </div>
 
       {/* CONTENT */}
@@ -373,6 +450,7 @@ export default function Business() {
             {activeTab === 'Overview' && (
               <motion.div variants={fadeInUp} className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <div className="space-y-6 lg:col-span-2">
+                  {canManage('applicants') && (
                   <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                     <div className="px-5 pt-5 pb-3 border-b border-gray-100 flex justify-between items-center">
                       <h2 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
@@ -417,9 +495,11 @@ export default function Business() {
                       )}
                     </div>
                   </div>
+                  )}
                 </div>
 
                 <div className="space-y-6">
+                  {(canManage('jobs') || canManage('internships')) && (
                   <motion.div
                     variants={fadeInUp}
                     className="bg-gradient-to-br from-[#031A4A] to-[#003B99] rounded-2xl p-5 shadow-lg text-white relative overflow-hidden"
@@ -432,20 +512,25 @@ export default function Business() {
                       Reach thousands of candidates. Post a new job or internship now.
                     </p>
                     <div className="flex flex-col gap-2 relative z-10">
-                      <button
-                        onClick={() => openModal('Job')}
-                        className="w-full bg-[#00A3FF] text-white text-sm font-bold py-2.5 rounded-xl hover:bg-blue-600 transition flex items-center justify-center gap-1.5"
-                      >
-                        <Plus size={16} /> Post a Job
-                      </button>
-                      <button
-                        onClick={() => openModal('Internship')}
-                        className="w-full bg-white/10 border border-white/20 text-white text-sm font-bold py-2.5 rounded-xl hover:bg-white/20 transition flex items-center justify-center gap-1.5"
-                      >
-                        <Plus size={16} /> Post an Internship
-                      </button>
+                      {canManage('jobs') && (
+                        <button
+                          onClick={() => openModal('Job')}
+                          className="w-full bg-[#00A3FF] text-white text-sm font-bold py-2.5 rounded-xl hover:bg-blue-600 transition flex items-center justify-center gap-1.5"
+                        >
+                          <Plus size={16} /> Post a Job
+                        </button>
+                      )}
+                      {canManage('internships') && (
+                        <button
+                          onClick={() => openModal('Internship')}
+                          className="w-full bg-white/10 border border-white/20 text-white text-sm font-bold py-2.5 rounded-xl hover:bg-white/20 transition flex items-center justify-center gap-1.5"
+                        >
+                          <Plus size={16} /> Post an Internship
+                        </button>
+                      )}
                     </div>
                   </motion.div>
+                  )}
 
                   <motion.div variants={fadeInUp} className="text-center">
                     <p className="text-xs text-gray-400 font-medium">
@@ -650,12 +735,14 @@ export default function Business() {
                   <h2 className="text-base sm:text-lg font-bold text-gray-900 flex items-center gap-2">
                     <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block"></span> Events
                   </h2>
-                  <button
-                    onClick={() => setShowEventWizard(true)}
-                    className="bg-[#00A3FF] text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
-                  >
-                    <Plus size={16} /> Create Event
-                  </button>
+                  {canManage('events') && (
+                    <button
+                      onClick={() => setShowEventWizard(true)}
+                      className="bg-[#00A3FF] text-white px-4 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
+                    >
+                      <Plus size={16} /> Create Event
+                    </button>
+                  )}
                 </div>
                 {events.length === 0 ? (
                   <div className="bg-white rounded-2xl p-8 text-center text-gray-400 border border-gray-100">
@@ -687,18 +774,18 @@ export default function Business() {
                     <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block"></span> Manage Postings
                   </h2>
                   <div className="flex gap-2">
-                    <button
+                    {canManage('jobs') && <button
                       onClick={() => openModal('Job')}
                       className="bg-[#00A3FF] text-white px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 hover:bg-blue-600 transition shadow-md"
                     >
                       <Plus size={14} /> Post Job
-                    </button>
-                    <button
+                    </button>}
+                    {canManage('internships') && <button
                       onClick={() => openModal('Internship')}
                       className="bg-[#031A4A] text-white px-3 sm:px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 hover:bg-[#003B99] transition shadow-md"
                     >
                       <Plus size={14} /> Post Internship
-                    </button>
+                    </button>}
                   </div>
                 </div>
 
@@ -1034,9 +1121,10 @@ export default function Business() {
       )}
       {showEventWizard && (
         <EventCreateWizard
+          businessId={business._id}
           onClose={() => setShowEventWizard(false)}
           onCreated={async () => {
-            try { setEvents(await api.getMyEvents(token)); } catch { /* keep existing list */ }
+            try { setEvents(await api.getMyEvents(token, business._id)); } catch { /* keep existing list */ }
           }}
         />
       )}

@@ -29,7 +29,7 @@ export default function Navbar({ token }) {
 
   const handleNotifications = () => {
     if (isDesktop) setOpenMenu((m) => (m === 'notifications' ? null : 'notifications'));
-    else navigate('/notifications');
+    else navigate('/activities?tab=notifications');
   };
 
   return (

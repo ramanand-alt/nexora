@@ -94,7 +94,20 @@ export const api = {
 
   getMyBusiness: (token) => request('/api/social/business/my', { token }),
   registerBusiness: (data, token) => request('/api/social/business/register', { method: 'POST', body: data, token }),
-  getBusinessDashboard: (token) => request('/api/social/business/dashboard', { token }),
+  listBusinessManagers: (id, token) => request(`/api/social/business/${id}/managers`, { token }),
+  addBusinessManager: (id, userId, permissions, token) =>
+    request(`/api/social/business/${id}/managers`, { method: 'POST', body: { userId, permissions }, token }),
+  updateBusinessManager: (id, userId, permissions, token) =>
+    request(`/api/social/business/${id}/managers/${userId}`, { method: 'PATCH', body: { permissions }, token }),
+  removeBusinessManager: (id, userId, token) =>
+    request(`/api/social/business/${id}/managers/${userId}`, { method: 'DELETE', token }),
+  businessMyAccess: (id, token) => request(`/api/social/business/${id}/my-access`, { token }),
+  searchUsersForManager: (query, token) =>
+    request(`/api/social/business/managers/search?q=${encodeURIComponent(query || '')}`, { token }),
+  updateBusinessBanner: (bannerUrl, token) =>
+    request('/api/social/business/banner', { method: 'PATCH', body: { bannerUrl }, token }),
+  getBusinessDashboard: (token, businessId) =>
+    request(`/api/social/business/dashboard${businessId ? `?businessId=${encodeURIComponent(businessId)}` : ''}`, { token }),
   createJob: (data, token) => request('/api/social/business/jobs', { method: 'POST', body: data, token }),
   deleteJob: (id, businessId, token) => request(`/api/social/business/jobs/${id}`, { method: 'DELETE', body: { businessId }, token }),
   updateApplicationStatus: (id, data, token) => request(`/api/social/business/applications/${id}`, { method: 'PUT', body: data, token }),
@@ -198,13 +211,14 @@ export const api = {
   createEvent: (data, token) => request('/api/events', { method: 'POST', body: data, token }),
   updateEvent: (id, data, token) => request(`/api/events/${id}`, { method: 'PUT', body: data, token }),
   deleteEvent: (id, token) => request(`/api/events/${id}`, { method: 'DELETE', token }),
-  getMyEvents: (token) => request('/api/events/my/list', { token }),
+  getMyEvents: (token, businessId) =>
+    request(`/api/events/my/list${businessId ? `?businessId=${encodeURIComponent(businessId)}` : ''}`, { token }),
   registerForEvent: (id, data, token) => request(`/api/events/${id}/register`, { method: 'POST', body: data, token }),
   getEventRegistrations: (id, token) => request(`/api/events/${id}/registrations`, { token }),
   updateRegistrationStatus: (id, regId, status, token) =>
     request(`/api/events/${id}/registrations/${regId}`, { method: 'PUT', body: { status }, token }),
-  searchJudges: (q, token) =>
-    request(`/api/events/judges/search?q=${encodeURIComponent(q || '')}`, { token }),
+  searchJudges: (q, token, businessId) =>
+    request(`/api/events/judges/search?q=${encodeURIComponent(q || '')}${businessId ? `&businessId=${encodeURIComponent(businessId)}` : ''}`, { token }),
   inviteJudge: (eventId, judgeId, token) =>
     request(`/api/events/${eventId}/judges/${judgeId}/invite`, { method: 'POST', token }),
   respondToJudgeInvite: (eventId, accept, token) =>

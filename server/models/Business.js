@@ -20,6 +20,7 @@ const businessSchema = new mongoose.Schema({
   contactNumber: { type: String, required: true },
   website: { type: String },
   logoUrl: { type: String }, // We'll use Cloudinary for this
+  bannerUrl: { type: String },
   establishmentYear: { type: String, required: true },
 
   // Step 3: Classification
@@ -76,6 +77,15 @@ const businessSchema = new mongoose.Schema({
   status: { type: String, enum: ['Draft', 'Pending', 'Verified', 'Rejected'], default: 'Draft' },
   applicationId: { type: String, unique: true },
   followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+  managers: [{
+    user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    permissions: [{
+      type: String,
+      enum: ['full', 'jobs', 'internships', 'posts', 'events', 'applicants'],
+    }],
+    invitedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    addedAt: { type: Date, default: Date.now },
+  }],
   
 }, { timestamps: true });
 

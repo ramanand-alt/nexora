@@ -1,22 +1,44 @@
 // server/controllers/businessController.js
-const Business = require('../models/Business');
 const Job = require('../models/Job');
 const Application = require('../models/Application');
+const {
+  getUserBusinessAccess,
+  hasPermission,
+  businessForAccess,
+} = require('../utils/businessAccess');
 
 exports.getBusinessDashboard = async (req, res) => {
   try {
-    const business = await Business.findOne({ owner: req.userId });
-    if (!business) return res.status(404).json({ error: 'Business not found' });
+    const access = await getUserBusinessAccess(req.userId, req.query.businessId);
+    if (!access) return res.status(404).json({ error: 'Business not found' });
+    const { business, role, permissions } = access;
+    const canManageJobs = hasPermission(permissions, 'jobs');
+    const canManageInternships = hasPermission(permissions, 'internships');
+    const canViewApplicants = hasPermission(permissions, 'applicants');
+    const jobTypes = [
+      ...(canManageJobs ? ['Job'] : []),
+      ...(canManageInternships ? ['Internship'] : []),
+    ];
 
     const [jobs, applications] = await Promise.all([
-      Job.find({ business: business._id }).sort({ createdAt: -1 }),
-      Application.find({ business: business._id })
+      jobTypes.length
+        ? Job.find({ business: business._id, type: { $in: jobTypes } }).sort({ createdAt: -1 })
+        : [],
+      canViewApplicants
+        ? Application.find({ business: business._id })
         .populate('job', 'title type')
         .populate('applicant', 'name email occupation skills')
-        .sort({ createdAt: -1 }),
+        .sort({ createdAt: -1 })
+        : [],
     ]);
 
-    return res.json({ business, jobs, applications });
+    return res.json({
+      business: businessForAccess(access),
+      jobs,
+      applications,
+      role,
+      permissions,
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -31,9 +53,14 @@ const ALLOWED_JOB_FIELDS = [
 
 exports.createJob = async (req, res) => {
   try {
-    const business = await Business.findOne({ owner: req.userId });
-    if (!business) {
-      return res.status(403).json({ error: 'You must register a business first' });
+    const access = await getUserBusinessAccess(req.userId, req.body.businessId);
+    if (!access) return res.status(403).json({ error: 'You do not have access to this business' });
+    if (!['Job', 'Internship'].includes(req.body.type)) {
+      return res.status(400).json({ error: 'Invalid posting type' });
+    }
+    const scope = req.body.type === 'Internship' ? 'internships' : 'jobs';
+    if (!hasPermission(access.permissions, scope)) {
+      return res.status(403).json({ error: `You do not have permission to manage ${scope}` });
     }
     const payload = {};
     for (const k of ALLOWED_JOB_FIELDS) {
@@ -43,7 +70,7 @@ exports.createJob = async (req, res) => {
       return res.status(400).json({ error: 'Missing required job fields' });
     }
 
-    const job = await Job.create({ ...payload, business: business._id });
+    const job = await Job.create({ ...payload, business: access.business._id });
     return res.status(201).json(job);
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -52,14 +79,17 @@ exports.createJob = async (req, res) => {
 
 exports.deleteJob = async (req, res) => {
   try {
-    // FIX: verify ownership via authenticated user, not client-supplied businessId
-    const business = await Business.findOne({ owner: req.userId }).select('_id');
-    if (!business) return res.status(403).json({ error: 'No business found' });
+    const access = await getUserBusinessAccess(req.userId, req.body.businessId);
+    if (!access) return res.status(403).json({ error: 'You do not have access to this business' });
 
-    const deleted = await Job.findOneAndDelete({
-      _id: req.params.id,
-      business: business._id,
-    });
+    const job = await Job.findOne({ _id: req.params.id, business: access.business._id }).select('type');
+    if (!job) return res.status(404).json({ error: 'Job not found or not yours' });
+    const scope = job.type === 'Internship' ? 'internships' : 'jobs';
+    if (!hasPermission(access.permissions, scope)) {
+      return res.status(403).json({ error: `You do not have permission to manage ${scope}` });
+    }
+
+    const deleted = await Job.findOneAndDelete({ _id: req.params.id, business: access.business._id });
     if (!deleted) return res.status(404).json({ error: 'Job not found or not yours' });
     return res.json({ success: true });
   } catch (err) {
@@ -69,12 +99,15 @@ exports.deleteJob = async (req, res) => {
 
 exports.updateApplicationStatus = async (req, res) => {
   try {
-    const business = await Business.findOne({ owner: req.userId }).select('_id');
-    if (!business) return res.status(403).json({ error: 'No business found' });
+    const access = await getUserBusinessAccess(req.userId, req.body.businessId);
+    if (!access) return res.status(403).json({ error: 'You do not have access to this business' });
+    if (!hasPermission(access.permissions, 'applicants')) {
+      return res.status(403).json({ error: 'You do not have permission to manage applicants' });
+    }
 
     const application = await Application.findById(req.params.id);
     if (!application) return res.status(404).json({ error: 'Application not found' });
-    if (String(application.business) !== String(business._id)) {
+    if (String(application.business) !== String(access.business._id)) {
       return res.status(403).json({ error: 'You do not own this application' });
     }
 

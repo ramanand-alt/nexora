@@ -431,7 +431,7 @@ export default function Discover() {
               >
                 <Search size={16} className="text-white" />
               </button>
-              <button onClick={() => navigate('/notifications')} className="relative w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition">
+              <button onClick={() => navigate('/activities?tab=notifications')} className="relative w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition">
                 <Bell size={16} className="text-white" />
                 <span className="absolute top-0 right-0 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-[#031A4A]" />
               </button>

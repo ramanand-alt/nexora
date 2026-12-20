@@ -12,6 +12,12 @@ const { includesId, removeId } = require('../utils/arrayHelpers');
 const { orderFeed, stripViewers } = require('../utils/feedOrder');
 const { pushNotification } = require('../utils/notify');
 const {
+  getBusinessAccess,
+  getUserBusinessAccess,
+  hasPermission,
+  businessForAccess,
+} = require('../utils/businessAccess');
+const {
   getBlockSets,
   getHiddenUserIds,
   isBlockedBetween,
@@ -345,11 +351,12 @@ exports.createPost = async (req, res) => {
 
     let businessId = null;
     if (asBusiness === true || asBusiness === 'true') {
-      const biz = await Business.findOne({ owner: req.userId }).select('_id');
-      if (!biz) {
-        return res.status(403).json({ error: 'You must register a business first' });
+      const access = await getUserBusinessAccess(req.userId, req.body.businessId);
+      if (!access) return res.status(403).json({ error: 'You do not have access to this business' });
+      if (!hasPermission(access.permissions, 'posts')) {
+        return res.status(403).json({ error: 'You do not have permission to manage business posts' });
       }
-      businessId = biz._id;
+      businessId = access.business._id;
     }
 
     let mediaUrl = '';
@@ -606,7 +613,12 @@ exports.updatePostVisibility = async (req, res) => {
 
     const post = await Post.findById(id);
     if (!post) return res.status(404).json({ error: 'Post not found' });
-    if (String(post.author) !== String(req.userId)) {
+    if (post.business) {
+      const access = await getBusinessAccess(req.userId, post.business);
+      if (!access || !hasPermission(access.permissions, 'posts')) {
+        return res.status(403).json({ error: 'You do not have permission to manage this business post' });
+      }
+    } else if (String(post.author) !== String(req.userId)) {
       return res.status(403).json({ error: 'You can only change your own posts' });
     }
 
@@ -1493,9 +1505,12 @@ exports.getBusinessProfile = async (req, res) => {
       .limit(50)
       .lean();
 
+    const publicBusiness = business.toObject();
+    delete publicBusiness.managers;
+
     res.json({
       business: {
-        ...business.toObject(),
+        ...publicBusiness,
         isFollowing: req.userId
           ? (business.followers || []).some((id) => String(id) === String(req.userId))
           : false,
@@ -1545,9 +1560,30 @@ exports.toggleBusinessFollow = async (req, res) => {
 
 exports.getMyBusiness = async (req, res) => {
   try {
-    const business = await Business.findOne({ owner: req.userId });
+    let business = await Business.findOne({ owner: req.userId });
+    let role = 'owner';
+    let permissions = ['full'];
+
+    if (!business) {
+      business = await Business.findOne({ 'managers.user': req.userId });
+      if (business) {
+        const manager = (business.managers || []).find(
+          (entry) => String(entry.user) === String(req.userId)
+        );
+        role = 'manager';
+        permissions = manager?.permissions || [];
+      }
+    }
+
     if (!business) return res.status(200).json({ hasBusiness: false });
-    return res.status(200).json({ hasBusiness: true, business });
+    return res.status(200).json({
+      hasBusiness: true,
+      business: role === 'owner'
+        ? business
+        : businessForAccess({ business, role, permissions }),
+      role,
+      permissions,
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -1558,7 +1594,7 @@ const ALLOWED_BUSINESS_FIELDS = [
   'accountType', 'countryOfRegistration', 'userRole',
   'legalName', 'brandName', 'registrationNumber', 'registrationDate',
   'panNumber', 'isVatRegistered', 'vatNumber', 'companyEmail',
-  'contactNumber', 'website', 'logoUrl', 'establishmentYear',
+  'contactNumber', 'website', 'logoUrl', 'bannerUrl', 'establishmentYear',
   'businessCategory', 'businessSubcategory', 'industrySector',
   'description', 'employeeCount', 'companySize', 'productsServices',
   'operatingAreas',
@@ -1613,6 +1649,36 @@ exports.uploadBusinessDoc = async (req, res) => {
     return res.status(200).json({ url: result.secure_url });
   } catch (err) {
     return res.status(500).json({ error: err.message || 'Upload failed' });
+  }
+};
+
+exports.updateBusinessBanner = async (req, res) => {
+  try {
+    const { bannerUrl } = req.body || {};
+    if (typeof bannerUrl !== 'string' || !bannerUrl.trim()) {
+      return res.status(400).json({ error: 'bannerUrl is required' });
+    }
+
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(bannerUrl);
+    } catch {
+      return res.status(400).json({ error: 'bannerUrl must be a valid URL' });
+    }
+    if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+      return res.status(400).json({ error: 'bannerUrl must use http or https' });
+    }
+
+    const business = await Business.findOneAndUpdate(
+      { owner: req.userId },
+      { $set: { bannerUrl: parsedUrl.toString() } },
+      { new: true }
+    );
+    if (!business) return res.status(404).json({ error: 'Business not found' });
+    return res.json({ success: true, business });
+  } catch (err) {
+    console.error('Business banner update error:', err);
+    return res.status(500).json({ error: 'Failed to update business banner' });
   }
 };
 
@@ -1763,7 +1829,12 @@ exports.updatePost = async (req, res) => {
     const post = await Post.findById(id);
     if (!post) return res.status(404).json({ error: 'Post not found' });
 
-    if (String(post.author) !== String(req.userId)) {
+    if (post.business) {
+      const access = await getBusinessAccess(req.userId, post.business);
+      if (!access || !hasPermission(access.permissions, 'posts')) {
+        return res.status(403).json({ error: 'You do not have permission to manage this business post' });
+      }
+    } else if (String(post.author) !== String(req.userId)) {
       return res.status(403).json({ error: 'You can only edit your own posts' });
     }
 
@@ -1810,7 +1881,12 @@ exports.deletePost = async (req, res) => {
     const post = await Post.findById(id);
     if (!post) return res.status(404).json({ error: 'Post not found' });
 
-    if (String(post.author) !== String(req.userId)) {
+    if (post.business) {
+      const access = await getBusinessAccess(req.userId, post.business);
+      if (!access || !hasPermission(access.permissions, 'posts')) {
+        return res.status(403).json({ error: 'You do not have permission to manage this business post' });
+      }
+    } else if (String(post.author) !== String(req.userId)) {
       return res.status(403).json({ error: 'You can only delete your own posts' });
     }
 

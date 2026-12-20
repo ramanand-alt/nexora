@@ -402,33 +402,26 @@ export default function Profile() {
         )}
 
         <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between p-3 sm:p-4">
-          <button
-            onClick={() => navigate(-1)}
-            aria-label="Back"
-            className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white hover:bg-black/60 transition"
-          >
-            <ArrowLeft size={18} />
-          </button>
 
           <div className="hidden sm:flex items-center gap-2">
             <button
               onClick={() => navigate('/wallet')}
               title="Open Wallet"
-              className="flex items-center gap-1.5 bg-black/40 backdrop-blur-sm text-white px-3 py-2 rounded-full border border-white/25 text-xs font-bold hover:bg-black/60 transition"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-full backdrop-blur-md border border-white/30 hover:bg-white/25 transition text-white text-xs font-bold bg-white/15 dark:bg-white/10 dark:border-white/20 dark:hover:bg-white/20"
             >
               <Wallet size={14} className="text-[#00A3FF]" />
               <span>{profile.coins} NXC</span>
             </button>
             <button
               onClick={() => navigate('/business')}
-              className="px-3 py-2 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center gap-1.5 hover:bg-black/60 transition text-white text-xs font-bold"
+              className="px-3 py-2 rounded-full backdrop-blur-md border border-white/30 flex items-center gap-1.5 hover:bg-white/25 transition text-white text-xs font-bold bg-white/15 dark:bg-white/10 dark:border-white/20 dark:hover:bg-white/20"
             >
               <Building2 size={14} />
               <span>Business</span>
             </button>
             <button
               onClick={() => setIsEditModalOpen(true)}
-              className="px-3 py-2 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center gap-1.5 hover:bg-black/60 transition text-white text-xs font-bold"
+              className="px-3 py-2 rounded-full backdrop-blur-md border border-white/30 flex items-center gap-1.5 hover:bg-white/25 transition text-white text-xs font-bold bg-white/15 dark:bg-white/10 dark:border-white/20 dark:hover:bg-white/20"
             >
               <Edit3 size={14} />
               <span>Edit Profile</span>
@@ -436,17 +429,17 @@ export default function Profile() {
             <button
               onClick={() => navigate('/settings')}
               aria-label="Settings"
-              className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white hover:bg-black/60 transition"
+              className="w-9 h-9 rounded-full backdrop-blur-md border border-white/30 flex items-center justify-center transition text-white bg-white/15 hover:bg-white/25 dark:bg-white/10 dark:border-white/20 dark:hover:bg-white/20"
             >
               <Settings size={16} />
             </button>
           </div>
 
-          <div className="sm:hidden flex items-center gap-2">
+          <div className="sm:hidden ml-auto flex items-center gap-2">
             <button
               onClick={() => navigate('/network?tab=companions')}
               aria-label="Companions"
-              className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white"
+              className="w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center transition bg-white/15 border-white/30 text-white hover:bg-white/25 dark:bg-white/10 dark:border-white/20 dark:text-white dark:hover:bg-white/20"
             >
               <Users size={18} />
             </button>
@@ -454,7 +447,7 @@ export default function Profile() {
               onClick={() => setIsMobileMenuOpen(true)}
               aria-label="Open menu"
               aria-expanded={isMobileMenuOpen}
-              className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white"
+              className="w-9 h-9 rounded-full backdrop-blur-md border flex items-center justify-center transition bg-white/15 border-white/30 text-white hover:bg-white/25 dark:bg-white/10 dark:border-white/20 dark:text-white dark:hover:bg-white/20"
             >
               <Menu size={18} />
             </button>
@@ -501,6 +494,9 @@ export default function Profile() {
                   </button>
                   <button onClick={() => { setIsMobileMenuOpen(false); setIsEditModalOpen(true); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
                     <Edit3 size={18} className="text-[#00A3FF]" /><span>Edit Profile</span>
+                  </button>
+                  <button onClick={() => { setIsMobileMenuOpen(false); navigate('/premium'); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
+                    <Crown size={18} className="text-[#FFD700]" /><span>Go Premium</span>
                   </button>
                   <button onClick={() => { setIsMobileMenuOpen(false); navigate('/settings'); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
                     <Settings size={18} className="text-[#00A3FF]" /><span>Settings and Privacy</span>
@@ -801,23 +797,6 @@ export default function Profile() {
                         ))}
                       </div>
                     )}
-                  </motion.div>
-
-                  <motion.div variants={fadeInUp} className="bg-gradient-to-br from-[#031A4A] to-[#003B99] rounded-2xl p-5 shadow-lg text-white relative overflow-hidden">
-                    <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10" />
-                    <h3 className="font-bold text-base mb-1 relative z-10 flex items-center gap-2">
-                      <Crown size={18} className="text-[#FFD700] fill-[#FFD700]" />
-                      Premium Member
-                    </h3>
-                    <p className="text-blue-200 text-xs mb-4 relative z-10">
-                      Enjoy advanced features and more benefits!
-                    </p>
-                    <button
-                      onClick={() => navigate('/premium')}
-                      className="w-full bg-white/10 border border-white/20 text-white text-xs font-bold py-2.5 rounded-xl hover:bg-white/20 transition relative z-10"
-                    >
-                      Explore Premium
-                    </button>
                   </motion.div>
 
                   <motion.div variants={fadeInUp} className="bg-gradient-to-br from-[#031A4A] to-[#003B99] rounded-2xl p-5 shadow-lg text-white relative overflow-hidden">

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Search, Loader2, X, ShieldCheck } from 'lucide-react';
 import { api } from '../../lib/api';
 
-export default function JudgeSearchModal({ eventId, token, onClose }) {
+export default function JudgeSearchModal({ eventId, businessId, token, onClose }) {
   const [q, setQ] = useState('');
   const [results, setResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -13,11 +13,11 @@ export default function JudgeSearchModal({ eventId, token, onClose }) {
     const timer = setTimeout(async () => {
       if (!q.trim()) return setResults([]);
       setLoading(true);
-      try { setResults(await api.searchJudges(q, token)); } catch (err) { console.error(err); }
+      try { setResults(await api.searchJudges(q, token, businessId)); } catch (err) { console.error(err); }
       finally { setLoading(false); }
     }, 250);
     return () => clearTimeout(timer);
-  }, [q, token]);
+  }, [q, token, businessId]);
 
   const invite = async (judge) => {
     try {

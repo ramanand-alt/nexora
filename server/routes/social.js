@@ -12,6 +12,7 @@ const upload = multer({
 });
 
 const socialController = require('../controllers/socialController');
+const businessAccessController = require('../controllers/businessAccessController');
 const businessController = require('../controllers/businessController');
 const searchController = require('../controllers/searchController');
 const ratingController = require('../controllers/ratingController');
@@ -50,6 +51,12 @@ router.put('/posts/:id/seen', requireAuth, socialController.markPostSeen);
 // ---- users / network ----
 router.post('/follow/:id', requireAuth, socialController.toggleFollow);
 router.get('/businesses', optionalAuth, socialController.getBusinesses);
+router.get('/business/managers/search', requireAuth, businessAccessController.searchUsers);
+router.get('/business/:id/managers', requireAuth, businessAccessController.listManagers);
+router.post('/business/:id/managers', requireAuth, businessAccessController.addManager);
+router.patch('/business/:id/managers/:userId', requireAuth, businessAccessController.updateManager);
+router.delete('/business/:id/managers/:userId', requireAuth, businessAccessController.removeManager);
+router.get('/business/:id/my-access', requireAuth, businessAccessController.myAccess);
 router.get('/business/:id/profile', optionalAuth, socialController.getBusinessProfile);
 router.get('/business/:id/posts', optionalAuth, socialController.getBusinessPosts);
 router.get('/business/:id/jobs', optionalAuth, socialController.getBusinessJobs);
@@ -70,6 +77,7 @@ router.delete('/block/:id', requireAuth, socialController.unblockUser);
 
 // ---- business ----
 router.post('/business/register', requireAuth, socialController.registerBusiness);
+router.patch('/business/banner', requireAuth, socialController.updateBusinessBanner);
 router.post('/business/upload', requireAuth, upload.single('file'), socialController.uploadBusinessDoc);
 router.post('/business/jobs', requireAuth, businessController.createJob);
 router.delete('/business/jobs/:id', requireAuth, businessController.deleteJob);

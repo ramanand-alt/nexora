@@ -40,7 +40,7 @@ const initialData = {
   cancellationPolicy: '',
 };
 
-export default function EventCreateWizard({ onClose, onCreated }) {
+export default function EventCreateWizard({ businessId, onClose, onCreated }) {
   const token = localStorage.getItem('nexora_token');
   const [step, setStep] = useState(0);
   const [data, setData] = useState(initialData);
@@ -124,6 +124,7 @@ export default function EventCreateWizard({ onClose, onCreated }) {
         tags: data.tags ? data.tags.split(',').map((tag) => tag.trim()).filter(Boolean) : [],
         maxParticipants: data.maxParticipants ? Number(data.maxParticipants) : undefined,
         minAge: data.minAge ? Number(data.minAge) : undefined,
+        businessId,
         status,
       };
       const event = await api.createEvent(payload, token);

@@ -56,7 +56,7 @@ export default function ManageEvent() {
       {tab === 'judges' && <div className="bg-white rounded-2xl p-5 border border-gray-100"><div className="flex items-center justify-between mb-3"><h3 className="text-sm font-bold">Judges</h3><button onClick={() => setShowJudgeModal(true)} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-[#00A3FF]"><Plus size={14} />Hire Judges</button></div>{event.judges?.length ? event.judges.map((judge) => <div key={judge.user?._id || judge.user} className="flex items-center justify-between py-2 border-b border-gray-50"><p className="text-sm font-semibold">{judge.user?.name || 'User'}</p><span className="text-[10px] font-bold">{judge.status}</span></div>) : <p className="text-xs text-gray-400">No judges invited yet.</p>}</div>}
       {tab === 'scoring' && <ScorePanel eventId={id} token={token} registrations={registrations} judges={event.judges} />}
       {tab === 'results' && <div className="bg-white rounded-2xl p-5 border border-gray-100">{!event.resultsPublished ? <button onClick={publishResults} className="px-4 py-2 rounded-xl text-sm font-bold text-white bg-[#00A3FF]">Publish Results</button> : <ResultsTable eventId={id} token={token} />}</div>}
-      {showJudgeModal && <JudgeSearchModal eventId={id} token={token} onClose={() => setShowJudgeModal(false)} />}
+      {showJudgeModal && <JudgeSearchModal eventId={id} businessId={event.business?._id} token={token} onClose={() => setShowJudgeModal(false)} />}
     </div>
   );
 }
