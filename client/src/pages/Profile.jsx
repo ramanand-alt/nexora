@@ -3,11 +3,11 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import Cropper from 'react-easy-crop';
 import {
-  Mail, MapPin, Calendar, GraduationCap, Globe, Building2, Camera,
+  ArrowLeft, Mail, MapPin, Calendar, GraduationCap, Globe, Building2, Camera,
   ShieldCheck, Settings, Crown, Code2,
   Edit3, X, Loader2, Save, Briefcase, Link as LinkIcon,
   Eye, LayoutDashboard, User, BookmarkCheck, Plus, Star,
-  BriefcaseBusiness, Clock, CheckCircle, XCircle, Wallet,
+  BriefcaseBusiness, Clock, CheckCircle, XCircle, Wallet, Menu, Users,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -50,6 +50,7 @@ export default function Profile() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [profileError, setProfileError] = useState('');
   const fileInputRef = useRef(null);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState(() => {
     const requestedTab = searchParams.get('tab')?.toLowerCase();
@@ -72,11 +73,18 @@ export default function Profile() {
   const [zoom, setZoom] = useState(1);
   const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
   const [showCropper, setShowCropper] = useState(false);
+  const [bannerToCrop, setBannerToCrop] = useState(null);
+  const [bannerCrop, setBannerCrop] = useState({ x: 0, y: 0 });
+  const [bannerZoom, setBannerZoom] = useState(1);
+  const [bannerCroppedPixels, setBannerCroppedPixels] = useState(null);
+  const [showBannerCropper, setShowBannerCropper] = useState(false);
+  const [uploadingBanner, setUploadingBanner] = useState(false);
+  const bannerInputRef = useRef(null);
 
   useEffect(() => {
     if (localUser) {
       setFormData({
-        name: localUser.name || '', profileImageUrl: localUser.profileImageUrl || '', mobile: localUser.mobile || '',
+        name: localUser.name || '', profileImageUrl: localUser.profileImageUrl || '', bannerUrl: localUser.bannerUrl || '', mobile: localUser.mobile || '',
         address: localUser.address || '', education: localUser.education || '', occupation: localUser.occupation || '',
         company: localUser.company || '', website: localUser.website || '', skills: localUser.skills ? localUser.skills.join(', ') : '',
         linkedinUrl: localUser.linkedinUrl || '', githubUrl: localUser.githubUrl || '', bio: localUser.bio || '',
@@ -263,9 +271,60 @@ export default function Profile() {
     }
   };
 
+  const onBannerFileChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsEditModalOpen(true);
+    if (!file.type.startsWith('image/')) {
+      setProfileError('Please select an image');
+      e.target.value = '';
+      return;
+    }
+
+    setProfileError('');
+    setBannerCrop({ x: 0, y: 0 });
+    setBannerZoom(1);
+    setBannerCroppedPixels(null);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setBannerToCrop(reader.result);
+      setShowBannerCropper(true);
+    };
+    reader.onerror = () => {
+      setProfileError('Could not read the selected image. Please try another file.');
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
+  const onBannerCropComplete = (_area, pixels) => {
+    setBannerCroppedPixels(pixels);
+  };
+
+  const handleBannerCropDone = async () => {
+    if (!bannerToCrop || !bannerCroppedPixels) return;
+    setUploadingBanner(true);
+    setProfileError('');
+    try {
+      const croppedBlob = await createCroppedImage(bannerToCrop, bannerCroppedPixels);
+      if (!croppedBlob) throw new Error('Could not crop the selected image');
+      const file = new File([croppedBlob], `banner_${Date.now()}.jpg`, { type: 'image/jpeg' });
+      const res = await api.uploadBusinessDoc(file, token);
+      if (!res?.url) throw new Error('Image upload did not return a URL');
+      setFormData((prev) => ({ ...prev, bannerUrl: res.url }));
+      setShowBannerCropper(false);
+      setBannerToCrop(null);
+    } catch (err) {
+      console.error('Banner upload failed:', err);
+      setProfileError('Banner upload failed. Please try again.');
+    } finally {
+      setUploadingBanner(false);
+    }
+  };
+
   const handleSaveProfile = async () => {
-    if (uploadingImage) {
-      setProfileError('Please wait for the image to finish uploading.');
+    if (uploadingImage || uploadingBanner) {
+      setProfileError('Please wait for the image upload to finish.');
       return;
     }
 
@@ -326,147 +385,254 @@ export default function Profile() {
   return (
     <div className="min-h-screen bg-[#F4F7FE] pb-20 font-sans relative">
 
-      {/* HERO */}
-      <div className="bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#003B99] rounded-b-[32px] sm:rounded-b-[40px] pt-6 sm:pt-8 pb-6 sm:pb-8 px-4 relative overflow-hidden shadow-lg">
-        <div className="absolute top-10 right-0 w-48 h-48 sm:w-64 sm:h-64 opacity-20 pointer-events-none">
-          <img src="/logo.png" alt="bg" className="w-full h-full object-contain filter blur-[2px] scale-150 translate-x-10" />
+      {/* ============ BANNER ============ */}
+      <div className="relative w-full h-40 sm:h-56 lg:h-64 bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#003B99] overflow-hidden">
+        {profile.bannerUrl && (
+          <img
+            src={profile.bannerUrl}
+            alt="Profile banner"
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        )}
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
+        {!profile.bannerUrl && (
+          <div className="absolute top-4 right-0 w-40 h-40 sm:w-56 sm:h-56 opacity-20 pointer-events-none">
+            <img src="/logo.png" alt="" className="w-full h-full object-contain filter blur-[2px] scale-150 translate-x-10" />
+          </div>
+        )}
+
+        <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between p-3 sm:p-4">
+          <button
+            onClick={() => navigate(-1)}
+            aria-label="Back"
+            className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white hover:bg-black/60 transition"
+          >
+            <ArrowLeft size={18} />
+          </button>
+
+          <div className="hidden sm:flex items-center gap-2">
+            <button
+              onClick={() => navigate('/wallet')}
+              title="Open Wallet"
+              className="flex items-center gap-1.5 bg-black/40 backdrop-blur-sm text-white px-3 py-2 rounded-full border border-white/25 text-xs font-bold hover:bg-black/60 transition"
+            >
+              <Wallet size={14} className="text-[#00A3FF]" />
+              <span>{profile.coins} NXC</span>
+            </button>
+            <button
+              onClick={() => navigate('/business')}
+              className="px-3 py-2 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center gap-1.5 hover:bg-black/60 transition text-white text-xs font-bold"
+            >
+              <Building2 size={14} />
+              <span>Business</span>
+            </button>
+            <button
+              onClick={() => setIsEditModalOpen(true)}
+              className="px-3 py-2 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center gap-1.5 hover:bg-black/60 transition text-white text-xs font-bold"
+            >
+              <Edit3 size={14} />
+              <span>Edit Profile</span>
+            </button>
+            <button
+              onClick={() => navigate('/settings')}
+              aria-label="Settings"
+              className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white hover:bg-black/60 transition"
+            >
+              <Settings size={16} />
+            </button>
+          </div>
+
+          <div className="sm:hidden flex items-center gap-2">
+            <button
+              onClick={() => navigate('/network?tab=companions')}
+              aria-label="Companions"
+              className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white"
+            >
+              <Users size={18} />
+            </button>
+            <button
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Open menu"
+              aria-expanded={isMobileMenuOpen}
+              className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white"
+            >
+              <Menu size={18} />
+            </button>
+          </div>
         </div>
 
-        <div className="max-w-6xl mx-auto relative z-10">
-          {/* Top bar */}
-          <div className="flex items-center justify-between mb-6 sm:mb-8 gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <img src="/logo.png" alt="Nexora" className="w-8 h-8 rounded-full border border-white/30 bg-white object-contain p-0.5 shrink-0" />
-              <div className="flex flex-col min-w-0">
-                <span className="text-white font-extrabold text-sm sm:text-lg tracking-[0.1em] leading-none">PROFILE</span>
-                <span className="text-[#00A3FF] text-[7px] tracking-[0.3em] font-semibold uppercase mt-1">My Account</span>
+        <AnimatePresence>
+          {isMobileMenuOpen && (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[90] sm:hidden"
+              />
+              <motion.aside
+                initial={{ x: '100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '100%' }}
+                transition={{ type: 'tween', ease: 'easeOut', duration: 0.28 }}
+                className="fixed top-0 right-0 h-full w-72 max-w-[85vw] bg-[#031A4A] border-l border-white/15 shadow-2xl z-[100] sm:hidden flex flex-col"
+              >
+                <div className="flex items-center justify-between px-4 py-4 border-b border-white/10">
+                  <span className="text-white font-extrabold text-sm tracking-[0.1em]">MENU</span>
+                  <button
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    aria-label="Close menu"
+                    className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center hover:bg-white/20 transition"
+                  >
+                    <X size={18} className="text-white" />
+                  </button>
+                </div>
+                <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+                  <button onClick={() => { setIsMobileMenuOpen(false); navigate('/wallet'); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
+                    <Wallet size={18} className="text-[#00A3FF]" /><span>{profile.coins} NXC</span>
+                  </button>
+                  <button onClick={() => { setIsMobileMenuOpen(false); navigate('/business'); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
+                    <Building2 size={18} className="text-[#00A3FF]" /><span>Business</span>
+                  </button>
+                  <button onClick={() => { setIsMobileMenuOpen(false); navigate('/network?tab=companions'); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
+                    <Users size={18} className="text-[#00A3FF]" /><span>Companions</span>
+                  </button>
+                  <button onClick={() => { setIsMobileMenuOpen(false); setIsEditModalOpen(true); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
+                    <Edit3 size={18} className="text-[#00A3FF]" /><span>Edit Profile</span>
+                  </button>
+                  <button onClick={() => { setIsMobileMenuOpen(false); navigate('/settings'); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
+                    <Settings size={18} className="text-[#00A3FF]" /><span>Settings and Privacy</span>
+                  </button>
+                </nav>
+              </motion.aside>
+            </>
+          )}
+        </AnimatePresence>
+
+        {/* <button
+          type="button"
+          onClick={() => {
+            setIsEditModalOpen(true);
+            bannerInputRef.current?.click();
+          }}
+          disabled={uploadingBanner}
+          className="absolute bottom-3 right-3 z-20 flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/50 backdrop-blur-sm border border-white/30 text-white text-xs font-bold hover:bg-black/70 transition disabled:opacity-50"
+          title="Change banner"
+          aria-label="Change profile banner"
+        >
+          {uploadingBanner ? <Loader2 size={14} className="animate-spin" /> : <Camera size={14} />}
+          <span className="hidden sm:inline">{uploadingBanner ? 'Uploading...' : 'Change Banner'}</span>
+        </button> */}
+        <input
+          type="file"
+          ref={bannerInputRef}
+          className="hidden"
+          accept="image/*"
+          onChange={onBannerFileChange}
+          disabled={uploadingBanner}
+        />
+      </div>
+
+      <div className="max-w-6xl mx-auto px-4 -mt-12 sm:-mt-14 relative z-10">
+        <div className="bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-gray-100 p-4 sm:p-6">
+          <div className="flex items-end gap-3 sm:gap-4">
+            <div className="relative shrink-0">
+              <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-full border-4 border-white bg-[#E6F0FF] shadow-lg overflow-hidden -mt-2 sm:-mt-4">
+                <img
+                  src={profile.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.name}&backgroundColor=E6F0FF`}
+                  alt="Profile"
+                  className="w-full h-full object-cover"
+                />
               </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-              {/* NXC chip → /wallet */}
-              <button
-                onClick={() => navigate('/wallet')}
-                title="Open Wallet"
-                className="flex items-center gap-1.5 bg-[#031A4A] text-white px-2.5 sm:px-3 py-2 rounded-full border border-white/20 text-xs font-bold hover:bg-[#003B99] transition shadow-md"
-              >
-                <Wallet size={14} className="text-[#00A3FF]" />
-                <span>{profile.coins} NXC</span>
-              </button>
-
-              {/* Business button → /business */}
-              <button
-                onClick={() => navigate('/business')}
-                title="Business"
-                className="px-2.5 sm:px-3 py-2 rounded-full bg-white/10 border border-white/20 flex items-center gap-1.5 backdrop-blur-sm hover:bg-white/20 transition text-white text-xs font-bold"
-              >
-                <Building2 size={14} />
-                <span className="hidden sm:inline">Business</span>
-              </button>
-
               <button
                 onClick={() => setIsEditModalOpen(true)}
-                className="px-3 sm:px-4 py-2 rounded-full bg-white/10 border border-white/20 flex items-center justify-center gap-2 backdrop-blur-sm hover:bg-white/20 transition text-white text-xs font-bold"
+                aria-label="Change profile picture"
+                className="absolute bottom-0 right-0 w-7 h-7 sm:w-8 sm:h-8 bg-white text-[#031A4A] rounded-full flex items-center justify-center shadow-md border border-gray-200 hover:scale-110 transition z-20"
               >
-                <Edit3 size={14} />
-                <span className="hidden sm:inline">Edit Profile</span>
-              </button>
-
-              <button
-                onClick={() => navigate('/settings')}
-                className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition"
-              >
-                <Settings size={16} className="text-white" />
-              </button>
-            </div>
-          </div>
-
-          {/* Profile row */}
-          <div className="flex items-end gap-3 sm:gap-4 mb-4">
-            <div className="relative shrink-0">
-              <div className="w-16 h-16 sm:w-24 sm:h-24 rounded-full border-4 border-[#00A3FF] bg-[#E6F0FF] shadow-[0_0_20px_rgba(0,163,255,0.4)] overflow-hidden">
-                <img src={profile.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.name}&backgroundColor=E6F0FF`} alt="Profile" className="w-full h-full object-cover" />
-              </div>
-              <button onClick={() => setIsEditModalOpen(true)} className="absolute bottom-0 right-0 w-6 h-6 sm:w-7 sm:h-7 bg-white text-[#031A4A] rounded-full flex items-center justify-center shadow-md border border-gray-200 hover:scale-110 transition z-20">
-                <Camera size={12} />
+                <Camera size={13} />
               </button>
             </div>
 
-            <div className="flex-1 pb-1 min-w-0">
-              <h1 className="text-base sm:text-xl font-bold text-white flex items-center gap-1 min-w-0">
-                <span className="truncate max-w-[180px] sm:max-w-none">{profile.name}</span>
-                <ShieldCheck size={14} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0 sm:w-4 sm:h-4" />
+            <div className="flex-1 min-w-0 pb-1">
+              <h1 className="text-base sm:text-2xl font-bold text-gray-900 flex items-center gap-1.5 min-w-0">
+                <span className="truncate">{profile.name}</span>
+                <ShieldCheck size={15} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0" />
               </h1>
-              <button type="button" onClick={scrollToReviews} title="View reviews" className="flex items-center gap-1.5 mt-1 hover:opacity-80 transition">
+              <p className="text-[#00A3FF] text-xs sm:text-sm font-semibold mt-0.5 truncate">
+                {profile.occupation}{profile.company ? ` • ${profile.company}` : ''}
+              </p>
+              <button
+                type="button"
+                onClick={scrollToReviews}
+                title="View reviews"
+                className="flex items-center gap-1.5 mt-1 hover:opacity-80 transition"
+              >
                 <div className="flex items-center gap-0.5">
                   {[1, 2, 3, 4, 5].map((number) => (
-                    <Star key={number} size={12} className={number <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-white/30'} />
+                    <Star
+                      key={number}
+                      size={13}
+                      className={number <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-gray-300'}
+                    />
                   ))}
                 </div>
-                <span className="text-white text-xs font-bold">{ratingsData.summary.average || 0}</span>
-                <span className="text-blue-200 text-[10px]">({ratingsData.summary.count || 0} ratings)</span>
+                <span className="text-gray-900 text-xs font-bold">{ratingsData.summary.average || 0}</span>
+                <span className="text-gray-500 text-[10px]">({ratingsData.summary.count || 0} ratings)</span>
               </button>
-              <p className="text-[#00A3FF] text-[11px] sm:text-xs font-semibold mt-0.5 truncate">
-                {profile.occupation} {profile.company ? `• ${profile.company}` : ''}
-              </p>
-
-              <div className="flex items-center gap-3 sm:gap-5 mt-2 sm:mt-3">
-                <div className="flex flex-col items-center">
-                  <span className="text-white font-bold text-xs sm:text-sm">{posts.length}</span>
-                  <span className="text-blue-200 text-[9px] sm:text-[10px] uppercase tracking-wider">Posts</span>
-                </div>
-                <div onClick={() => navigate('/network?tab=followers')} className="flex flex-col items-center cursor-pointer hover:opacity-80 transition">
-                  <span className="text-white font-bold text-xs sm:text-sm">{profile.followersCount}</span>
-                  <span className="text-blue-200 text-[9px] sm:text-[10px] uppercase tracking-wider">Followers</span>
-                </div>
-                <div onClick={() => navigate('/network?tab=following')} className="flex flex-col items-center cursor-pointer hover:opacity-80 transition">
-                  <span className="text-white font-bold text-xs sm:text-sm">{profile.followingCount}</span>
-                  <span className="text-blue-200 text-[9px] sm:text-[10px] uppercase tracking-wider">Following</span>
-                </div>
-                <div className="flex flex-col items-center">
-                  <span className="text-amber-300 font-bold text-xs sm:text-sm">{appliedJobs.length}</span>
-                  <span className="text-blue-200 text-[9px] sm:text-[10px] uppercase tracking-wider">Applied</span>
-                </div>
-              </div>
             </div>
           </div>
-          
-          {/* ABOUT ME SECTION */}
-          <div className="py-5">
-            {profile.bio?.trim() ? (
-              <p className="text-sm sm:text-[15px] text-blue-100 leading-7 whitespace-pre-wrap break-words">
-                {profile.bio}
-              </p>
-            ) : (
-              <p className="text-sm text-blue-200/60 italic">
-                No bio added yet.
-              </p>
-            )}
+
+          <div className="flex items-center gap-4 sm:gap-6 mt-4 pt-4 border-t border-gray-100">
+            <div className="flex flex-col items-center flex-1">
+              <span className="text-gray-900 font-bold text-sm sm:text-lg">{posts.length}</span>
+              <span className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider">Posts</span>
+            </div>
+            <div onClick={() => navigate('/network?tab=followers')} className="flex flex-col items-center flex-1 cursor-pointer hover:opacity-70 transition">
+              <span className="text-gray-900 font-bold text-sm sm:text-lg">{profile.followersCount}</span>
+              <span className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider">Followers</span>
+            </div>
+            <div onClick={() => navigate('/network?tab=following')} className="flex flex-col items-center flex-1 cursor-pointer hover:opacity-70 transition">
+              <span className="text-gray-900 font-bold text-sm sm:text-lg">{profile.followingCount}</span>
+              <span className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider">Following</span>
+            </div>
+            <div className="flex flex-col items-center flex-1">
+              <span className="text-amber-500 font-bold text-sm sm:text-lg">{appliedJobs.length}</span>
+              <span className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider">Applied</span>
+            </div>
           </div>
 
-          {/* NAV BAR */}
-          <nav className="bg-white/10 backdrop-blur-sm border border-white/20 rounded-2xl p-1.5 sm:p-2 flex items-center gap-1 sm:gap-1.5">
-            {navItems.map(item => {
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => handleTabChange(item.id)}
-                  className={`flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 px-1 py-2 sm:px-4 sm:py-2.5 rounded-xl transition-all ${
-                    isActive
-                      ? 'bg-gradient-to-r from-[#0055FF] to-[#00A3FF] text-white shadow-lg shadow-blue-500/30'
-                      : 'text-blue-200 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  <item.icon size={16} className="shrink-0 sm:w-[18px] sm:h-[18px]" />
-                  <span className={`text-[9px] sm:text-sm leading-tight text-center truncate w-full sm:w-auto ${isActive ? 'font-bold' : 'font-medium'}`}>
-                    {item.label}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
+          <div className="mt-4 pt-4 border-t border-gray-100">
+            {profile.bio?.trim() ? (
+              <p className="text-sm text-gray-700 leading-6 whitespace-pre-wrap break-words">{profile.bio}</p>
+            ) : (
+              <p className="text-sm text-gray-400 italic">No bio added yet.</p>
+            )}
+          </div>
         </div>
+
+        <nav className="mt-4 bg-white rounded-2xl border border-gray-100 shadow-sm p-1.5 flex items-center gap-1">
+          {navItems.map(item => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => handleTabChange(item.id)}
+                className={`flex-1 min-w-0 flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-2 px-1 py-2 sm:px-4 sm:py-2.5 rounded-xl transition-all ${
+                  isActive
+                    ? 'bg-gradient-to-r from-[#0055FF] to-[#00A3FF] text-white shadow-lg shadow-blue-500/30'
+                    : 'text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                <item.icon size={16} className="shrink-0 sm:w-[18px] sm:h-[18px]" />
+                <span className={`text-[10px] sm:text-sm leading-tight text-center truncate w-full sm:w-auto ${isActive ? 'font-bold' : 'font-medium'}`}>
+                  {item.label}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {/* CONTENT */}
@@ -822,11 +988,32 @@ export default function Profile() {
               </div>
 
               <div className="p-6 space-y-6">
-                {profileError && !showCropper && (
+                {profileError && !showCropper && !showBannerCropper && (
                   <div role="alert" className="bg-red-50 text-red-600 p-3 rounded-xl text-sm">
                     {profileError}
                   </div>
                 )}
+
+                <div className="flex flex-col items-center gap-2">
+                  <div className="relative w-full max-w-md h-28 rounded-xl overflow-hidden border border-gray-200 bg-gray-50">
+                    {formData.bannerUrl ? (
+                      <img src={formData.bannerUrl} alt="Banner" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-xs text-gray-400">
+                        No banner yet
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => bannerInputRef.current?.click()}
+                      disabled={uploadingBanner}
+                      className="absolute bottom-2 right-2 px-3 py-1.5 rounded-lg bg-black/60 text-white text-xs font-bold hover:bg-black/80 disabled:opacity-50 flex items-center gap-1.5"
+                    >
+                      {uploadingBanner ? <Loader2 size={12} className="animate-spin" /> : <Camera size={12} />}
+                      {uploadingBanner ? 'Uploading...' : 'Change Banner'}
+                    </button>
+                  </div>
+                </div>
 
                 <div className="flex flex-col items-center gap-3">
                   <div className="relative">
@@ -964,9 +1151,9 @@ export default function Profile() {
                   </div>
                 </div>
 
-                <button onClick={handleSaveProfile} disabled={isSaving || uploadingImage} className="w-full bg-[#00A3FF] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-blue-600 transition shadow-md disabled:opacity-50 mt-4">
-                  {isSaving || uploadingImage ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
-                  {isSaving ? 'Saving Changes...' : uploadingImage ? 'Waiting for image...' : 'Save Changes'}
+                <button onClick={handleSaveProfile} disabled={isSaving || uploadingImage || uploadingBanner} className="w-full bg-[#00A3FF] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-blue-600 transition shadow-md disabled:opacity-50 mt-4">
+                  {isSaving || uploadingImage || uploadingBanner ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
+                  {isSaving ? 'Saving Changes...' : uploadingImage || uploadingBanner ? 'Waiting for image...' : 'Save Changes'}
                 </button>
               </div>
             </motion.div>
@@ -1001,12 +1188,71 @@ export default function Profile() {
                   {profileError}
                 </div>
               )}
+
               <div>
                 <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Zoom</label>
                 <input type="range" value={zoom} min={1} max={3} step={0.1} onChange={(e) => setZoom(e.target.value)} className="w-full accent-[#00A3FF]" />
               </div>
               <button onClick={handleCropDone} disabled={uploadingImage} className="w-full bg-[#00A3FF] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-blue-600 transition">
                 {uploadingImage ? <Loader2 className="animate-spin" size={18} /> : 'Done & Upload'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showBannerCropper && bannerToCrop && (
+        <div className="fixed inset-0 bg-black/80 z-[200] flex flex-col items-center justify-center p-4">
+          <div className="w-full max-w-2xl bg-white rounded-2xl overflow-hidden shadow-2xl flex flex-col">
+            <div className="p-4 border-b flex justify-between items-center">
+              <h3 className="font-bold text-gray-900">Crop Banner</h3>
+              <button
+                onClick={() => {
+                  setShowBannerCropper(false);
+                  setBannerToCrop(null);
+                }}
+                aria-label="Close banner cropper"
+                className="p-2 hover:bg-gray-100 rounded-full"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="relative w-full h-64 bg-gray-900">
+              <Cropper
+                image={bannerToCrop}
+                crop={bannerCrop}
+                zoom={bannerZoom}
+                aspect={16 / 9}
+                showGrid={false}
+                onCropChange={setBannerCrop}
+                onCropComplete={onBannerCropComplete}
+                onZoomChange={setBannerZoom}
+              />
+            </div>
+            <div className="p-4 space-y-4">
+              {profileError && (
+                <div role="alert" className="bg-red-50 text-red-600 p-3 rounded-xl text-sm">
+                  {profileError}
+                </div>
+              )}
+              <div>
+                <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Zoom</label>
+                <input
+                  type="range"
+                  value={bannerZoom}
+                  min={1}
+                  max={3}
+                  step={0.1}
+                  onChange={(e) => setBannerZoom(Number(e.target.value))}
+                  className="w-full accent-[#00A3FF]"
+                />
+              </div>
+              <button
+                onClick={handleBannerCropDone}
+                disabled={uploadingBanner}
+                className="w-full bg-[#00A3FF] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-blue-600 transition disabled:opacity-50"
+              >
+                {uploadingBanner ? <Loader2 className="animate-spin" size={18} /> : 'Done & Upload'}
               </button>
             </div>
           </div>

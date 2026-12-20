@@ -5,16 +5,15 @@ import { motion } from 'framer-motion';
 import {
   Mail, MapPin, Calendar, GraduationCap, Globe, Building2,
   ShieldCheck, Bell, Settings, Code2, ArrowLeft,
-  UserPlus, UserCheck, Users, Loader2, ShieldBan, Star, Briefcase, MessageCircle, Gavel,
+  UserPlus, UserCheck, Users, Loader2, ShieldBan, Star, Briefcase,
+  MessageCircle, Gavel, Handshake,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import PostCard from '../components/PostCard';
 import RatingWidget from '../components/RatingWidget';
 
-/* ------------------------------------------------------------------
-   Inline brand icons
------------------------------------------------------------------- */
+/* ---------- inline brand icons ---------- */
 const Linkedin = ({ size = 20, className = '' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
     <path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.34V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.07 2.07 0 1 1 0-4.14 2.07 2.07 0 0 1 0 4.14zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.72v20.56C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.72V1.72C24 .77 23.2 0 22.22 0z" />
@@ -40,10 +39,11 @@ export default function ProfileView() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [isFollowing, setIsFollowing] = useState(false);
+  const [isFollowing, setIsFollowing] = useState(false);   // I follow them
+  const [isFollower, setIsFollower] = useState(false);     // they follow me
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockBusy, setBlockBusy] = useState(false);
-  const [relationship, setRelationship] = useState('None');
+  const [followBusy, setFollowBusy] = useState(false);
   const [mutuals, setMutuals] = useState([]);
   const [posts, setPosts] = useState([]);
   const [postsLoading, setPostsLoading] = useState(true);
@@ -56,18 +56,26 @@ export default function ProfileView() {
     reviewsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // ✅ Main profile fetch — merged
+  // Derive the follow state from backend data
+  const applyRelationship = (res) => {
+    // The backend returns `relationship` in ['None','Following','Follower','Companion']
+    // and also `isFollowing`. Compute both flags from either.
+    const rel = res?.relationship || 'None';
+    const following = rel === 'Following' || rel === 'Companion' || Boolean(res?.isFollowing);
+    const follower = rel === 'Follower' || rel === 'Companion';
+    setIsFollowing(following);
+    setIsFollower(follower);
+  };
+
   const fetchProfile = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
       const res = await api.getUserById(id, token);
       setProfile(res.user);
-      setIsFollowing(!!res.isFollowing);
+      applyRelationship(res);
       setIsBlocked(!!res.isBlockedByMe);
-      setRelationship(res.relationship || 'None');
       setMutuals(res.mutualFriends || []);
-      // If backend already returns posts, use them; otherwise fetch separately
       if (Array.isArray(res.posts)) {
         setPosts(res.posts);
         setPostsLoading(false);
@@ -79,7 +87,6 @@ export default function ProfileView() {
     }
   }, [id, token]);
 
-  // ✅ Separate posts fetch (guarantees posts show even if backend doesn't return them)
   const fetchPosts = useCallback(async () => {
     try {
       setPostsLoading(true);
@@ -94,7 +101,7 @@ export default function ProfileView() {
 
   useEffect(() => {
     if (!id || !currentUser) return;
-    if (String(id) === String(currentUser.id)) {
+    if (String(id) === String(currentUser.id || currentUser._id)) {
       navigate('/profile', { replace: true });
       return;
     }
@@ -114,14 +121,29 @@ export default function ProfileView() {
   }, [id, token]);
 
   const handleFollowToggle = async () => {
+    if (followBusy) return;
+    setFollowBusy(true);
+    // Optimistic state flip
+    const prevFollowing = isFollowing;
+    const prevFollower = isFollower;
+    setIsFollowing(!prevFollowing);
+    // After clicking, if I follow them and they already followed me → Companion.
+    // If I unfollow (was Companion → now just Follower) — we don't change isFollower,
+    // it's "they follow me" and doesn't depend on my follow state.
     try {
-      const prev = isFollowing;
-      setIsFollowing(!prev);
       await api.toggleFollow(id, token);
-      fetchProfile();
+      // Re-fetch to be authoritative
+      const res = await api.getUserById(id, token);
+      if (res?.user) {
+        setProfile(res.user);
+        applyRelationship(res);
+      }
     } catch (err) {
-      setIsFollowing((v) => !v);
+      setIsFollowing(prevFollowing);
+      setIsFollower(prevFollower);
       alert(err?.message || 'Error toggling follow');
+    } finally {
+      setFollowBusy(false);
     }
   };
 
@@ -139,7 +161,7 @@ export default function ProfileView() {
         await api.blockUser(id, token);
         setIsBlocked(true);
         setIsFollowing(false);
-        setRelationship('None');
+        setIsFollower(false);
         setPosts([]);
         setMutuals([]);
       }
@@ -151,9 +173,7 @@ export default function ProfileView() {
   };
 
   const handlePostUpdate = (updated) => {
-    setPosts((prev) =>
-      prev.map((post) => (post._id === updated._id ? { ...post, ...updated } : post))
-    );
+    setPosts((prev) => prev.map((post) => (post._id === updated._id ? { ...post, ...updated } : post)));
   };
 
   const handlePostDelete = (postId) => {
@@ -174,6 +194,16 @@ export default function ProfileView() {
       setJudgeInviting(false);
     }
   };
+
+  // Derive the relationship label + button state
+  const isMutual = isFollowing && isFollower;
+  const followButton = isMutual
+    ? { label: 'Companions', icon: Handshake, cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200' }
+    : isFollowing
+      ? { label: 'Following', icon: UserCheck, cls: 'bg-white text-gray-700 border border-gray-200' }
+      : isFollower
+        ? { label: 'Follow Back', icon: UserPlus, cls: 'bg-[#00A3FF] text-white shadow-md hover:bg-blue-600' }
+        : { label: 'Follow', icon: UserPlus, cls: 'bg-[#00A3FF] text-white shadow-md hover:bg-blue-600' };
 
   if (loading) {
     return (
@@ -207,36 +237,59 @@ export default function ProfileView() {
     );
   }
 
+  const FollowBtnIcon = followButton.icon;
+
   return (
     <div className="min-h-screen bg-[#F4F7FE] pb-20 font-sans">
-      {/* === HERO === */}
-      <div className="bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#003B99] rounded-b-[40px] pt-8 pb-8 px-4 relative overflow-hidden shadow-lg">
-        <button
-          onClick={() => navigate(-1)}
-          className="absolute top-6 left-4 z-50 w-8 h-8 bg-white/10 backdrop-blur-sm rounded-full flex items-center justify-center text-white hover:bg-white/20 transition"
-        >
-          <ArrowLeft size={18} />
-        </button>
 
-        <div className="absolute top-10 right-0 w-64 h-64 opacity-20 pointer-events-none">
-          <img src="/logo.png" alt="bg" className="w-full h-full object-contain filter blur-[2px] scale-150 translate-x-10" />
-        </div>
+      {/* ============ BANNER (top strip) ============ */}
+      <div className="relative w-full h-40 sm:h-56 lg:h-64 bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#003B99] overflow-hidden">
+        {profile.bannerUrl && (
+          <img
+            src={profile.bannerUrl}
+            alt="Profile banner"
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+        )}
 
-        <div className="max-w-6xl mx-auto relative z-10 mt-4">
-          <div className="flex items-center justify-end mb-6">
-            <div className="flex items-center gap-3">
-              <button className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition">
-                <Bell size={16} className="text-white" />
-              </button>
-              <button className="w-9 h-9 rounded-full bg-white/10 border border-white/20 flex items-center justify-center backdrop-blur-sm hover:bg-white/20 transition">
-                <Settings size={16} className="text-white" />
-              </button>
-            </div>
+        {/* Bottom seam darkening */}
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
+
+        {/* Watermark when no banner */}
+        {!profile.bannerUrl && (
+          <div className="absolute top-4 right-0 w-40 h-40 sm:w-56 sm:h-56 opacity-20 pointer-events-none">
+            <img src="/logo.png" alt="" className="w-full h-full object-contain filter blur-[2px] scale-150 translate-x-10" />
           </div>
+        )}
 
-          <div className="flex items-end gap-4 mb-4">
-            <div className="relative">
-              <div className="w-24 h-24 rounded-full border-4 border-[#00A3FF] bg-[#E6F0FF] shadow-[0_0_20px_rgba(0,163,255,0.4)] overflow-hidden">
+        {/* Top row */}
+        <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between p-3 sm:p-4">
+          <button
+            onClick={() => navigate(-1)}
+            aria-label="Back"
+            className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white hover:bg-black/60 transition"
+          >
+            <ArrowLeft size={18} />
+          </button>
+          <div className="flex items-center gap-2">
+            <button className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white hover:bg-black/60 transition" aria-label="Notifications">
+              <Bell size={16} />
+            </button>
+            <button className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white hover:bg-black/60 transition" aria-label="Settings">
+              <Settings size={16} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* ============ PROFILE HEADER CARD ============ */}
+      <div className="max-w-6xl mx-auto px-4 -mt-12 sm:-mt-14 relative z-10">
+        <div className="bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-gray-100 p-4 sm:p-6">
+
+          {/* Avatar + name */}
+          <div className="flex items-end gap-3 sm:gap-4">
+            <div className="relative shrink-0">
+              <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-full border-4 border-white bg-[#E6F0FF] shadow-lg overflow-hidden -mt-2 sm:-mt-4">
                 <img
                   src={profile.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.name}&backgroundColor=E6F0FF`}
                   alt="Profile"
@@ -244,100 +297,143 @@ export default function ProfileView() {
                 />
               </div>
             </div>
-            <div className="flex-1 pb-1">
-              <h1 className="text-xl font-bold text-white flex items-center gap-1">
-                {profile.name} <ShieldCheck size={16} className="text-[#00A3FF] fill-[#00A3FF]/20" />
+
+            <div className="flex-1 min-w-0 pb-1">
+              <h1 className="text-base sm:text-2xl font-bold text-gray-900 flex items-center gap-1.5 min-w-0">
+                <span className="truncate">{profile.name}</span>
+                <ShieldCheck size={15} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0" />
               </h1>
-              <p className="text-[#00A3FF] text-xs font-semibold mt-0.5">
-                {profile.occupation || 'Nexora Member'} {profile.company ? `• ${profile.company}` : ''}
+              <p className="text-[#00A3FF] text-xs sm:text-sm font-semibold mt-0.5 truncate">
+                {profile.occupation || 'Nexora Member'}{profile.company ? ` • ${profile.company}` : ''}
               </p>
-              <button type="button" onClick={scrollToReviews} title="View reviews" className="flex items-center gap-1.5 mt-1 hover:opacity-80 transition">
+
+              {/* Rating chip */}
+              <button
+                type="button"
+                onClick={scrollToReviews}
+                title="View reviews"
+                className="flex items-center gap-1.5 mt-1 hover:opacity-80 transition"
+              >
                 <div className="flex items-center gap-0.5">
-                  {[1, 2, 3, 4, 5].map((number) => (
-                    <Star key={number} size={12} className={number <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-white/30'} />
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Star
+                      key={n}
+                      size={13}
+                      className={n <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-gray-300'}
+                    />
                   ))}
                 </div>
-                <span className="text-white text-xs font-bold">{ratingsData.summary.average || 0}</span>
-                <span className="text-blue-200 text-[10px]">({ratingsData.summary.count || 0} reviews)</span>
+                <span className="text-gray-900 text-xs font-bold">{ratingsData.summary.average || 0}</span>
+                <span className="text-gray-500 text-[10px]">({ratingsData.summary.count || 0} reviews)</span>
               </button>
-              <div className="flex items-center gap-3 mt-2 text-blue-200 text-[10px]">
-                <span className="flex items-center gap-1"><Mail size={12} /> {profile.email}</span>
-              </div>
-              <div className="flex items-center gap-3 mt-1 text-blue-200 text-[10px]">
-                <span className="flex items-center gap-1"><MapPin size={12} /> {profile.address || 'Location not set'}</span>
-                {profile.hometown && <span className="flex items-center gap-1"><MapPin size={12} /> {profile.hometown}</span>}
+
+              {/* Meta */}
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-gray-500 text-[11px]">
+                {profile.email && (
+                  <span className="flex items-center gap-1 truncate"><Mail size={12} /> {profile.email}</span>
+                )}
+                {(profile.address || profile.hometown) && (
+                  <span className="flex items-center gap-1 truncate">
+                    <MapPin size={12} /> {profile.hometown || profile.address}
+                  </span>
+                )}
               </div>
             </div>
           </div>
 
-          <div className="mt-4 flex flex-col gap-3">
-            <div className="flex gap-2">
-              {searchParams.get('fromJudgeInvite') && (
-                <button
-                  type="button"
-                  onClick={handleInviteJudge}
-                  disabled={judgeInviting}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
-                >
-                  <Gavel size={16} /> {judgeInviting ? 'Sending…' : 'Add as Judge'}
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => navigate(`/messages/${id}`)}
-                className="flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20"
-              >
-                <MessageCircle size={16} /> Message
-              </button>
-              <button
-                onClick={handleFollowToggle}
-                disabled={isBlocked || blockBusy}
-                className={`flex-1 flex items-center justify-center gap-2 py-2.5 rounded-xl font-bold text-sm transition ${
-                  isFollowing
-                    ? 'bg-white/10 text-white border border-white/20 hover:bg-white/20'
-                    : 'bg-[#00A3FF] text-white shadow-lg hover:bg-blue-600 disabled:opacity-50'
-                }`}
-              >
-                {isFollowing ? <><UserCheck size={16} /> Following</> : <><UserPlus size={16} /> Follow</>}
-              </button>
-              <button
-                type="button"
-                onClick={handleBlockToggle}
-                disabled={blockBusy}
-                className="flex items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-white/20 disabled:opacity-50"
-              >
-                <ShieldBan size={16} /> {blockBusy ? 'Updating…' : isBlocked ? 'Unblock' : 'Block'}
-              </button>
+          {/* Stats row */}
+          <div className="flex items-center gap-4 sm:gap-6 mt-4 pt-4 border-t border-gray-100">
+            <div className="flex flex-col items-center flex-1">
+              <span className="text-gray-900 font-bold text-sm sm:text-lg">{posts.length}</span>
+              <span className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider">Posts</span>
             </div>
-            <div className="flex justify-center">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#00A3FF] bg-[#00A3FF]/10 px-3 py-1 rounded-full border border-[#00A3FF]/20">
-                {relationship === 'Companion' ? '🤝 Companions'
-                  : relationship === 'Following' ? 'You are following them'
-                  : relationship === 'Follower' ? 'They follow you'
-                  : 'Not connected'}
-              </span>
+            <div className="flex flex-col items-center flex-1">
+              <span className="text-gray-900 font-bold text-sm sm:text-lg">{profile.followers?.length || 0}</span>
+              <span className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider">Followers</span>
             </div>
-            {judgeMessage && (
-              <p className="text-center text-xs font-semibold text-blue-100">{judgeMessage}</p>
-            )}
+            <div className="flex flex-col items-center flex-1">
+              <span className="text-gray-900 font-bold text-sm sm:text-lg">{profile.following?.length || 0}</span>
+              <span className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider">Following</span>
+            </div>
           </div>
+
+          {/* Action row */}
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <button
+              onClick={handleFollowToggle}
+              disabled={followBusy || blockBusy}
+              className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition disabled:opacity-60 ${followButton.cls}`}
+            >
+              {followBusy ? <Loader2 size={16} className="animate-spin" /> : <FollowBtnIcon size={16} />}
+              {followButton.label}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate(`/messages/${id}`)}
+              className="flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50 transition"
+            >
+              <MessageCircle size={16} /> Message
+            </button>
+
+            {searchParams.get('fromJudgeInvite') && (
+              <button
+                type="button"
+                onClick={handleInviteJudge}
+                disabled={judgeInviting}
+                className="flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-100 transition disabled:opacity-50"
+              >
+                <Gavel size={16} /> {judgeInviting ? 'Sending…' : 'Add as Judge'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleBlockToggle}
+              disabled={blockBusy}
+              className="flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 transition disabled:opacity-50"
+              aria-label={isBlocked ? 'Unblock user' : 'Block user'}
+            >
+              <ShieldBan size={16} />
+              <span className="hidden sm:inline">{blockBusy ? '…' : isBlocked ? 'Unblock' : 'Block'}</span>
+            </button>
+          </div>
+
+          {judgeMessage && (
+            <p className="mt-2 text-xs font-semibold text-indigo-700">{judgeMessage}</p>
+          )}
+
+          {/* Bio */}
+          {profile.bio && (
+            <p className="mt-4 pt-4 border-t border-gray-100 text-sm text-gray-700 leading-6 whitespace-pre-wrap break-words">
+              {profile.bio}
+            </p>
+          )}
         </div>
       </div>
 
-      {/* === MAIN CONTENT === */}
+      {/* ============ MAIN CONTENT ============ */}
       <motion.div
-        initial="hidden" animate="visible" variants={staggerContainer}
+        initial="hidden"
+        animate="visible"
+        variants={staggerContainer}
         className="max-w-6xl mx-auto px-4 lg:px-8 mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6"
       >
+        {/* LEFT column */}
         <div className="space-y-6 lg:col-span-2">
           {mutuals.length > 0 && (
             <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
               <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2 mb-3">
-                <Users size={16} className="text-[#00A3FF]" /> {mutuals.length} Mutual Friend{mutuals.length > 1 ? 's' : ''}
+                <Users size={16} className="text-[#00A3FF]" />
+                {mutuals.length} Mutual Friend{mutuals.length > 1 ? 's' : ''}
               </h3>
               <div className="flex gap-3 overflow-x-auto hide-scrollbar pb-1">
                 {mutuals.map((m) => (
-                  <div key={m._id} className="flex flex-col items-center min-w-[64px]">
+                  <button
+                    key={m._id}
+                    onClick={() => navigate(`/profile/${m._id}`)}
+                    className="flex flex-col items-center min-w-[64px] hover:opacity-80 transition"
+                  >
                     <img
                       src={m.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${m.name}&backgroundColor=E6F0FF`}
                       alt={m.name}
@@ -346,7 +442,7 @@ export default function ProfileView() {
                     <span className="text-[10px] font-medium text-gray-600 truncate w-16 text-center mt-1">
                       {m.name.split(' ')[0]}
                     </span>
-                  </div>
+                  </button>
                 ))}
               </div>
             </motion.div>
@@ -373,6 +469,12 @@ export default function ProfileView() {
                   {profile.dob ? new Date(profile.dob).toLocaleDateString() : 'Not provided'}
                 </p>
               </div>
+              {profile.hometown && (
+                <div>
+                  <label className="text-xs text-gray-400 font-bold uppercase tracking-wider">Hometown</label>
+                  <p className="text-sm font-medium text-gray-800 mt-1">{profile.hometown}</p>
+                </div>
+              )}
             </div>
           </motion.div>
 
@@ -382,19 +484,36 @@ export default function ProfileView() {
               <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Professional Details
             </h2>
             <div className="space-y-4">
-              {Array.isArray(profile.educations) && profile.educations.length > 0 ? profile.educations.map((education, index) => (
-                <div key={index} className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0"><GraduationCap size={20} className="text-blue-600" /></div>
-                  <div>
-                    <h4 className="text-sm font-bold text-gray-900">{education.level}{education.field ? ` — ${education.field}` : ''}</h4>
-                    <p className="text-xs text-gray-500">{education.institution}</p>
-                    {(education.startYear || education.endYear) && <p className="text-[11px] text-gray-400">{education.startYear}{education.startYear && (education.currentlyStudying || education.endYear) ? ' – ' : ''}{education.currentlyStudying ? 'Present' : education.endYear}</p>}
+              {Array.isArray(profile.educations) && profile.educations.length > 0 ? (
+                profile.educations.map((education, index) => (
+                  <div key={index} className="flex items-start gap-4">
+                    <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
+                      <GraduationCap size={20} className="text-blue-600" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-bold text-gray-900">
+                        {education.level}{education.field ? ` — ${education.field}` : ''}
+                      </h4>
+                      <p className="text-xs text-gray-500">{education.institution}</p>
+                      {(education.startYear || education.endYear) && (
+                        <p className="text-[11px] text-gray-400">
+                          {education.startYear}
+                          {education.startYear && (education.currentlyStudying || education.endYear) ? ' – ' : ''}
+                          {education.currentlyStudying ? 'Present' : education.endYear}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                </div>
-              )) : (
+                ))
+              ) : (
                 <div className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0"><GraduationCap size={20} className="text-blue-600" /></div>
-                  <div><h4 className="text-sm font-bold text-gray-900">{profile.education || 'Not provided'}</h4><p className="text-xs text-gray-500">Highest Education</p></div>
+                  <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
+                    <GraduationCap size={20} className="text-blue-600" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-gray-900">{profile.education || 'Not provided'}</h4>
+                    <p className="text-xs text-gray-500">Highest Education</p>
+                  </div>
                 </div>
               )}
 
@@ -418,7 +537,8 @@ export default function ProfileView() {
                   <div>
                     <a
                       href={profile.website.startsWith('http') ? profile.website : `https://${profile.website}`}
-                      target="_blank" rel="noopener noreferrer"
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="text-sm font-bold text-[#00A3FF] hover:underline"
                     >
                       {profile.website}
@@ -455,21 +575,35 @@ export default function ProfileView() {
                   </div>
                 </div>
               )}
+
               {Array.isArray(profile.experiences) && profile.experiences.map((experience, index) => (
                 <div key={index} className="flex items-start gap-4">
-                  <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center shrink-0"><Briefcase size={20} className="text-amber-600" /></div>
+                  <div className="w-10 h-10 rounded-xl bg-amber-50 flex items-center justify-center shrink-0">
+                    <Briefcase size={20} className="text-amber-600" />
+                  </div>
                   <div>
                     <h4 className="text-sm font-bold text-gray-900">{experience.title}</h4>
-                    <p className="text-xs text-gray-500">{experience.company}{experience.location ? ` • ${experience.location}` : ''}</p>
-                    {(experience.startDate || experience.endDate) && <p className="text-[11px] text-gray-400">{experience.startDate}{experience.startDate && (experience.current || experience.endDate) ? ' – ' : ''}{experience.current ? 'Present' : experience.endDate}</p>}
-                    {experience.description && <p className="mt-1 text-xs text-gray-600 whitespace-pre-wrap">{experience.description}</p>}
+                    <p className="text-xs text-gray-500">
+                      {experience.company}{experience.location ? ` • ${experience.location}` : ''}
+                    </p>
+                    {(experience.startDate || experience.endDate) && (
+                      <p className="text-[11px] text-gray-400">
+                        {experience.startDate}
+                        {experience.startDate && (experience.current || experience.endDate) ? ' – ' : ''}
+                        {experience.current ? 'Present' : experience.endDate}
+                      </p>
+                    )}
+                    {experience.description && (
+                      <p className="mt-1 text-xs text-gray-600 whitespace-pre-wrap">{experience.description}</p>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
           </motion.div>
 
-          {profile.skills && profile.skills.length > 0 && (
+          {/* Skills */}
+          {Array.isArray(profile.skills) && profile.skills.length > 0 && (
             <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
               <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                 <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Skills
@@ -483,20 +617,38 @@ export default function ProfileView() {
               </div>
             </motion.div>
           )}
+
+          {/* Hobbies */}
           {Array.isArray(profile.hobbies) && profile.hobbies.length > 0 && (
             <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Hobbies</h2>
+              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Hobbies
+              </h2>
               <div className="flex flex-wrap gap-2">
-                {profile.hobbies.map((hobby, index) => <span key={index} className="bg-amber-50 text-amber-700 px-3 py-1.5 rounded-lg text-xs font-bold">{hobby}</span>)}
+                {profile.hobbies.map((hobby, index) => (
+                  <span key={index} className="bg-amber-50 text-amber-700 px-3 py-1.5 rounded-lg text-xs font-bold">
+                    {hobby}
+                  </span>
+                ))}
               </div>
             </motion.div>
           )}
+
+          {/* Social Links */}
           {Array.isArray(profile.socialLinks) && profile.socialLinks.length > 0 && (
             <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
-              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2"><span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Social Links</h2>
+              <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Social Links
+              </h2>
               <div className="flex flex-wrap gap-2">
                 {profile.socialLinks.map((link, index) => link.url && (
-                  <a key={index} href={link.url} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-xs font-bold text-[#00A3FF] bg-blue-50 px-3 py-1.5 rounded-lg hover:bg-blue-100">
+                  <a
+                    key={index}
+                    href={link.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-1.5 text-xs font-bold text-[#00A3FF] bg-blue-50 px-3 py-1.5 rounded-lg hover:bg-blue-100"
+                  >
                     {link.platform || 'Link'}
                   </a>
                 ))}
@@ -504,6 +656,7 @@ export default function ProfileView() {
             </motion.div>
           )}
 
+          {/* Reviews */}
           <motion.div ref={reviewsRef} variants={fadeInUp} className="scroll-mt-24 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
               <Star size={18} className="text-amber-400 fill-amber-400" /> Ratings &amp; Reviews
@@ -511,7 +664,11 @@ export default function ProfileView() {
             <div className="flex items-center gap-3 mb-4">
               <div className="flex items-center gap-0.5">
                 {[1, 2, 3, 4, 5].map((number) => (
-                  <Star key={number} size={18} className={number <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-gray-300'} />
+                  <Star
+                    key={number}
+                    size={18}
+                    className={number <= Math.round(ratingsData.summary.average || 0) ? 'text-amber-400 fill-amber-400' : 'text-gray-300'}
+                  />
                 ))}
               </div>
               <p className="text-sm font-bold text-gray-900">{ratingsData.summary.average || 0}</p>
@@ -538,7 +695,11 @@ export default function ProfileView() {
                       </button>
                       <div className="ml-auto flex items-center gap-0.5">
                         {[1, 2, 3, 4, 5].map((number) => (
-                          <Star key={number} size={11} className={number <= rating.stars ? 'text-amber-400 fill-amber-400' : 'text-gray-300'} />
+                          <Star
+                            key={number}
+                            size={11}
+                            className={number <= rating.stars ? 'text-amber-400 fill-amber-400' : 'text-gray-300'}
+                          />
                         ))}
                       </div>
                     </div>
@@ -554,12 +715,11 @@ export default function ProfileView() {
             )}
           </motion.div>
 
-          {/* === POSTS === */}
+          {/* Posts */}
           <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
               <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Posts
             </h2>
-
             {postsLoading ? (
               <div className="flex justify-center py-8">
                 <Loader2 className="animate-spin text-[#00A3FF]" />
@@ -586,6 +746,7 @@ export default function ProfileView() {
           </motion.div>
         </div>
 
+        {/* RIGHT column */}
         <div className="space-y-6">
           <RatingWidget
             userId={profile._id}
@@ -598,10 +759,11 @@ export default function ProfileView() {
             </h2>
             <p className="text-sm text-gray-600 leading-relaxed">{profile.address || 'Location not provided'}</p>
             {profile.hometown && (
-              <p className="mt-2 text-xs text-gray-500">Hometown: <span className="font-semibold text-gray-700">{profile.hometown}</span></p>
+              <p className="mt-2 text-xs text-gray-500">
+                Hometown: <span className="font-semibold text-gray-700">{profile.hometown}</span>
+              </p>
             )}
           </motion.div>
-
           <motion.div variants={fadeInUp} className="bg-gradient-to-br from-[#031A4A] to-[#003B99] rounded-2xl p-6 shadow-lg text-white relative overflow-hidden">
             <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -mr-10 -mt-10" />
             <h3 className="font-bold text-lg mb-1 relative z-10">Member Since</h3>

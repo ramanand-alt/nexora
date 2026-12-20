@@ -31,6 +31,7 @@ const userSchema = new mongoose.Schema(
   trim: true 
 },
     profileImageUrl: { type: String },
+    bannerUrl: { type: String },
     linkedinUrl: { type: String },
     githubUrl: { type: String },
     bio: { type: String, maxlength: 200, trim: true },

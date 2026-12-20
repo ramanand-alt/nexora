@@ -214,6 +214,8 @@ exports.signup = async (req, res) => {
         skills: user.skills,
         company: user.company,
         website: user.website,
+        profileImageUrl: user.profileImageUrl,
+        bannerUrl: user.bannerUrl,
         referralCode: user.referralCode,
         coins: user.coins,
         createdAt: user.createdAt,
@@ -259,6 +261,7 @@ exports.login = async (req, res) => {
         company: user.company,
         website: user.website,
         profileImageUrl: user.profileImageUrl,
+        bannerUrl: user.bannerUrl,
         linkedinUrl: user.linkedinUrl,
         githubUrl: user.githubUrl,
         bio: user.bio,
@@ -388,6 +391,7 @@ exports.googleLogin = async (req, res) => {
         company: user.company,
         website: user.website,
         profileImageUrl: user.profileImageUrl,
+        bannerUrl: user.bannerUrl,
         linkedinUrl: user.linkedinUrl,
         githubUrl: user.githubUrl,
         bio: user.bio,
@@ -442,6 +446,7 @@ exports.me = async (req, res) => {
         company: user.company,
         website: user.website,
         profileImageUrl: user.profileImageUrl,
+        bannerUrl: user.bannerUrl,
         linkedinUrl: user.linkedinUrl,
         githubUrl: user.githubUrl,
         bio: user.bio,
@@ -483,7 +488,7 @@ exports.searchUsers = async (req, res) => {
 // ---------- UPDATE PROFILE (whitelisted) ----------
 const ALLOWED_PROFILE_FIELDS = [
   'name', 'mobile', 'address', 'education', 'occupation',
-  'skills', 'company', 'website', 'profileImageUrl',
+  'skills', 'company', 'website', 'profileImageUrl', 'bannerUrl',
   'linkedinUrl', 'githubUrl', 'bio', 'gender', 'dob',
   'hometown', 'educations', 'experiences', 'hobbies', 'socialLinks',
 ];
