@@ -77,6 +77,16 @@ export function AuthProvider({ children }) {
     return { ...result, user: authenticatedUser };
   }, []);
 
+  const restoreSession = useCallback(async (nextToken) => {
+    const { user: authenticatedUser } = await api.me(nextToken);
+    localStorage.setItem(TOKEN_KEY, nextToken);
+    localStorage.setItem(USER_KEY, JSON.stringify(authenticatedUser));
+    applyTheme(authenticatedUser.settings?.display?.theme || 'system');
+    setToken(nextToken);
+    setUser(authenticatedUser);
+    return authenticatedUser;
+  }, []);
+
   const updateUser = useCallback((updatedUser) => {
     localStorage.setItem(USER_KEY, JSON.stringify(updatedUser));
     setUser(updatedUser);
@@ -94,7 +104,7 @@ export function AuthProvider({ children }) {
 
   // IMPORTANT: Expose setUser so Profile.jsx can update it
   return (
-    <AuthContext.Provider value={{ user, token, loading, isAuthenticated, isGuest, login, signup, googleLogin, logout, setUser, updateUser }}>
+    <AuthContext.Provider value={{ user, token, loading, isAuthenticated, isGuest, login, signup, googleLogin, restoreSession, logout, setUser, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

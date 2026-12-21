@@ -222,6 +222,19 @@ Nexora's backend is designed to support secure user authentication.
 - Account management.
 - Email verification.
 
+### Deactivation and deletion
+
+Authenticated users can deactivate their account or request permanent deletion:
+
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/auth/account/deactivate` | POST | Deactivate after accepting the confirmation terms |
+| `/api/auth/account/deletion-otp` | POST | Send an email verification code for deletion |
+| `/api/auth/account/delete` | POST | Schedule deletion within a 30-day grace period |
+| `/api/auth/account/reactivate` | POST | Reactivate from a short-lived, reactivation-only token |
+
+Deactivated accounts cannot use standard authenticated API or Socket.IO access. A valid login returns a short-lived token that is accepted only by the reactivation endpoint. Expired deletion requests are removed by the hourly cleanup worker.
+
 ### Example Authentication Flow
 
 ```text

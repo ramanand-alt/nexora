@@ -4,6 +4,7 @@ import { ArrowLeft, Send, Loader2, ShieldCheck } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/useSocket';
+import { profileUrl } from '../lib/profileUrl';
 
 export default function ChatDetail() {
   const { userId } = useParams();
@@ -142,7 +143,7 @@ export default function ChatDetail() {
         {other && (
           <button
             type="button"
-            onClick={() => navigate(`/profile/${other._id}`)}
+            onClick={() => navigate(profileUrl(other))}
             className="flex items-center gap-3 min-w-0 text-left"
           >
             <img

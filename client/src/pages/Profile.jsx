@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import PostCard from '../components/PostCard';
+import { profileUrl } from '../lib/profileUrl';
 
 const fadeInUp = { hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.4 } } };
 const staggerContainer = { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { staggerChildren: 0.08 } } };
@@ -85,6 +86,7 @@ export default function Profile() {
     if (localUser) {
       setFormData({
         name: localUser.name || '', profileImageUrl: localUser.profileImageUrl || '', bannerUrl: localUser.bannerUrl || '', mobile: localUser.mobile || '',
+        username: localUser.username || '',
         address: localUser.address || '', education: localUser.education || '', occupation: localUser.occupation || '',
         company: localUser.company || '', website: localUser.website || '', skills: localUser.skills ? localUser.skills.join(', ') : '',
         linkedinUrl: localUser.linkedinUrl || '', githubUrl: localUser.githubUrl || '', bio: localUser.bio || '',
@@ -215,9 +217,10 @@ export default function Profile() {
 
   const profile = {
     ...localUser,
+    username: localUser.username || '',
     gender: localUser.gender || 'Not provided',
     dob: localUser.dob ? new Date(localUser.dob).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }) : 'Not provided',
-    address: localUser.address || 'Not provided',
+    address: [localUser.tole, localUser.municipality, localUser.district, localUser.province, localUser.country].filter(Boolean).join(', ') || localUser.address || 'Not provided',
     occupation: localUser.occupation || 'Nexora Member',
     company: localUser.company || '',
     education: localUser.education || 'Not provided',
@@ -331,8 +334,16 @@ export default function Profile() {
     setIsSaving(true);
     setProfileError('');
     try {
+      const {
+        name: _name,
+        email: _email,
+        mobile: _mobile,
+        username: _username,
+        address: _address,
+        ...editable
+      } = formData;
       const payload = {
-        ...formData,
+        ...editable,
         skills: typeof formData.skills === 'string'
           ? formData.skills.split(',').map(s => s.trim()).filter(Boolean)
           : formData.skills,
@@ -346,7 +357,7 @@ export default function Profile() {
       setIsEditModalOpen(false);
     } catch (err) {
       console.error('Profile Update Failed:', err);
-      setProfileError('Failed to save profile. Please try again.');
+      setProfileError(err.message || 'Failed to save profile. Please try again.');
     } finally {
       setIsSaving(false);
     }
@@ -556,6 +567,9 @@ export default function Profile() {
                 <span className="truncate">{profile.name}</span>
                 <ShieldCheck size={15} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0" />
               </h1>
+              {profile.username && (
+                <p className="mt-0.5 truncate text-xs text-gray-500">@{profile.username}</p>
+              )}
               <p className="text-[#00A3FF] text-xs sm:text-sm font-semibold mt-0.5 truncate">
                 {profile.occupation}{profile.company ? ` • ${profile.company}` : ''}
               </p>
@@ -645,6 +659,7 @@ export default function Profile() {
                     </h2>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Full Name</label><p className="text-sm font-medium text-gray-800 mt-1">{profile.name}</p></div>
+                      <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Username</label><p className="text-sm font-medium text-gray-800 mt-1">@{profile.username || 'Not set'}</p></div>
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Email Address</label><p className="text-sm font-medium text-gray-800 mt-1 flex items-center gap-1.5 break-all">{profile.email}</p></div>
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Mobile Number</label><p className="text-sm font-medium text-gray-800 mt-1">{profile.mobile || 'Not provided'}</p></div>
                       <div><label className="text-[10px] sm:text-xs text-gray-400 font-bold uppercase tracking-wider">Date of Birth</label><p className="text-sm font-medium text-gray-800 mt-1 flex items-center gap-1.5"><Calendar size={14} className="text-gray-400" /> {profile.dob}</p></div>
@@ -783,7 +798,7 @@ export default function Profile() {
                           <div key={rating._id} className="border-b border-gray-50 pb-3 last:border-0 last:pb-0">
                             <div className="flex items-center gap-2 mb-1">
                               <img src={rating.rater?.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(rating.rater?.name || 'U')}`} alt="" className="w-7 h-7 rounded-full border border-gray-200" />
-                              <button type="button" onClick={() => navigate(`/profile/${rating.rater?._id}`)} className="truncate text-xs font-bold text-gray-800 hover:text-[#00A3FF]">
+                              <button type="button" onClick={() => navigate(profileUrl(rating.rater))} className="truncate text-xs font-bold text-gray-800 hover:text-[#00A3FF]">
                                 {rating.rater?.name || 'User'}
                               </button>
                               <div className="ml-auto flex items-center gap-0.5">
@@ -973,6 +988,17 @@ export default function Profile() {
                   </div>
                 )}
 
+                {/* <div className="rounded-xl border border-blue-100 bg-blue-50 p-3 text-[11px] text-blue-800">
+                  Name, email, mobile, username, and address are managed in{' '}
+                  <button
+                    type="button"
+                    onClick={() => { setIsEditModalOpen(false); navigate('/settings/account'); }}
+                    className="font-bold underline hover:text-blue-600"
+                  >
+                    Settings → Account
+                  </button>.
+                </div> */}
+
                 <div className="flex flex-col items-center gap-2">
                   <div className="relative w-full max-w-md h-28 rounded-xl overflow-hidden border border-gray-200 bg-gray-50">
                     {formData.bannerUrl ? (
@@ -1008,18 +1034,6 @@ export default function Profile() {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Full Name</label>
-                    <input type="text" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Mobile Number</label>
-                    <input type="text" value={formData.mobile} onChange={e => setFormData({...formData, mobile: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />
-                  </div>
-                  <div className="md:col-span-2">
-                    <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Address</label>
-                    <input type="text" value={formData.address} onChange={e => setFormData({...formData, address: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />
-                  </div>
                   <div>
                     <label className="text-xs font-bold text-gray-700 uppercase tracking-wider mb-1 block">Occupation</label>
                     <input type="text" value={formData.occupation} onChange={e => setFormData({...formData, occupation: e.target.value})} className="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-[#00A3FF] outline-none" />

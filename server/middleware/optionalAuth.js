@@ -14,8 +14,10 @@ async function optionalAuth(req, res, next) {
     }
     if (payload?.id) {
       try {
-        const user = await User.findById(payload.id).select('isBlocked isDeactivated');
-        if (user && !user.isBlocked && !user.isDeactivated) req.userId = payload.id;
+        const user = await User.findById(payload.id).select('isBlocked isDeactivated deletionScheduledFor');
+        if (user && !user.isBlocked && !user.isDeactivated && !user.deletionScheduledFor && !payload.purpose) {
+          req.userId = payload.id;
+        }
       } catch (err) {
         console.error('Optional authentication account check failed:', err);
         return res.status(500).json({ error: 'Could not verify account status' });

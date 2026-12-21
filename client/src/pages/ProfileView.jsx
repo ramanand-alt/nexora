@@ -4,7 +4,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Mail, MapPin, Calendar, GraduationCap, Globe, Building2,
-  ShieldCheck, Bell, Settings, Code2, ArrowLeft,
+  ShieldCheck, Code2, ArrowLeft,
   UserPlus, UserCheck, Users, Loader2, ShieldBan, Star, Briefcase,
   MessageCircle, Gavel, Handshake,
 } from 'lucide-react';
@@ -12,6 +12,7 @@ import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import PostCard from '../components/PostCard';
 import RatingWidget from '../components/RatingWidget';
+import { profileUrl } from '../lib/profileUrl';
 
 /* ---------- inline brand icons ---------- */
 const Linkedin = ({ size = 20, className = '' }) => (
@@ -30,17 +31,20 @@ const fadeInUp = { hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, t
 const staggerContainer = { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { staggerChildren: 0.08 } } };
 
 export default function ProfileView() {
-  const { id } = useParams();
+  const { identifier: routeIdentifier, id: legacyId } = useParams();
+  const identifier = routeIdentifier || legacyId;
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user: currentUser } = useAuth();
+  const viewerId = String(currentUser?._id || currentUser?.id || '');
+  const currentUsername = currentUser?.username;
   const token = localStorage.getItem('nexora_token');
 
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [isFollowing, setIsFollowing] = useState(false);   // I follow them
-  const [isFollower, setIsFollower] = useState(false);     // they follow me
+  const [isFollowing, setIsFollowing] = useState(false); // I follow them
+  const [isFollower, setIsFollower] = useState(false);   // they follow me
   const [isBlocked, setIsBlocked] = useState(false);
   const [blockBusy, setBlockBusy] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
@@ -51,28 +55,44 @@ export default function ProfileView() {
   const [judgeInviting, setJudgeInviting] = useState(false);
   const [judgeMessage, setJudgeMessage] = useState('');
   const reviewsRef = useRef(null);
+  const resolvedProfileRef = useRef(null);
 
   const scrollToReviews = () => {
     reviewsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // Derive the follow state from backend data
-  const applyRelationship = (res) => {
-    // The backend returns `relationship` in ['None','Following','Follower','Companion']
-    // and also `isFollowing`. Compute both flags from either.
+  const applyRelationship = useCallback((res) => {
     const rel = res?.relationship || 'None';
-    const following = rel === 'Following' || rel === 'Companion' || Boolean(res?.isFollowing);
-    const follower = rel === 'Follower' || rel === 'Companion';
+    const following =
+      typeof res?.isFollowing === 'boolean'
+        ? res.isFollowing
+        : ['Following', 'Companion'].includes(rel);
+    const follower =
+      typeof res?.isFollower === 'boolean'
+        ? res.isFollower
+        : ['Follower', 'Companion'].includes(rel);
     setIsFollowing(following);
     setIsFollower(follower);
-  };
+  }, []);
 
-  const fetchProfile = useCallback(async () => {
+  const fetchProfile = useCallback(async (isCurrent = () => true) => {
     try {
       setLoading(true);
       setError('');
-      const res = await api.getUserById(id, token);
-      setProfile(res.user);
+      const res = await api.getUserProfile(identifier, token);
+      const resolvedUser = res?.user;
+      if (!isCurrent()) return;
+      if (!resolvedUser) throw new Error('User not found');
+      resolvedProfileRef.current = {
+        id: String(resolvedUser._id || ''),
+        username: resolvedUser.username?.trim() || null,
+        viewerId,
+      };
+      const looksLikeObjectId = /^[a-f0-9]{24}$/i.test(identifier);
+      if (looksLikeObjectId && resolvedUser?.username) {
+        navigate(`/profile/${encodeURIComponent(resolvedUser.username)}`, { replace: true });
+      }
+      setProfile(resolvedUser);
       applyRelationship(res);
       setIsBlocked(!!res.isBlockedByMe);
       setMutuals(res.mutualFriends || []);
@@ -81,59 +101,89 @@ export default function ProfileView() {
         setPostsLoading(false);
       }
     } catch (err) {
-      setError(err.message || 'Failed to load profile');
+      if (isCurrent()) setError(err.message || 'Failed to load profile');
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [id, token]);
+  }, [identifier, token, navigate, applyRelationship, viewerId]);
 
-  const fetchPosts = useCallback(async () => {
+  const fetchPosts = useCallback(async (isCurrent = () => true) => {
     try {
       setPostsLoading(true);
-      const data = await api.getUserPosts(id, token);
-      setPosts(Array.isArray(data) ? data : []);
+      const data = await api.getUserPosts(identifier, token);
+      if (isCurrent()) setPosts(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error('Failed to load posts:', err);
+      if (isCurrent()) console.error('Failed to load posts:', err);
     } finally {
-      setPostsLoading(false);
+      if (isCurrent()) setPostsLoading(false);
     }
-  }, [id, token]);
+  }, [identifier, token]);
 
   useEffect(() => {
-    if (!id || !currentUser) return;
-    if (String(id) === String(currentUser.id || currentUser._id)) {
+    if (!identifier || !viewerId) return;
+    if (
+      String(identifier) === viewerId ||
+      (currentUsername && String(identifier).toLowerCase() === String(currentUsername).toLowerCase())
+    ) {
       navigate('/profile', { replace: true });
       return;
     }
-    fetchProfile();
-    fetchPosts();
-  }, [id, currentUser, navigate, fetchProfile, fetchPosts]);
 
+    const resolvedProfile = resolvedProfileRef.current;
+    const normalizedIdentifier = String(identifier).toLowerCase();
+    const isSameResolvedProfile =
+      resolvedProfile?.viewerId === viewerId &&
+      ((resolvedProfile.id && normalizedIdentifier === resolvedProfile.id.toLowerCase()) ||
+        (resolvedProfile.username &&
+          normalizedIdentifier === resolvedProfile.username.toLowerCase()));
+    if (isSameResolvedProfile) return;
+
+    let active = true;
+    // Reset state for the new profile so we don't show the previous user's
+    // follow state while the fetch is in flight.
+    setIsFollowing(false);
+    setIsFollower(false);
+    setIsBlocked(false);
+    setProfile(null);
+    setLoading(true);
+    setPosts([]);
+    setMutuals([]);
+    setRatingsData({ summary: { average: 0, count: 0 }, ratings: [] });
+
+    fetchProfile(() => active);
+    fetchPosts(() => active);
+    return () => {
+      active = false;
+    };
+  }, [identifier, viewerId, currentUsername, navigate, fetchProfile, fetchPosts]);
+
+  // Ratings — fetch by the resolved profile._id (which is always an ObjectId)
   useEffect(() => {
-    if (!id) return;
+    const uid = profile?._id;
+    if (!uid || !token) return;
     let cancelled = false;
-    api.getUserRatings(id, token)
+    api.getUserRatings(uid, token)
       .then((response) => {
         if (!cancelled) setRatingsData(response || { summary: { average: 0, count: 0 }, ratings: [] });
       })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [id, token]);
+  }, [profile?._id, token]);
 
   const handleFollowToggle = async () => {
     if (followBusy) return;
+    const targetId = String(profile?._id || identifier);
     setFollowBusy(true);
-    // Optimistic state flip
+
+    // Optimistic: flip isFollowing only; isFollower is controlled by the other side
     const prevFollowing = isFollowing;
     const prevFollower = isFollower;
     setIsFollowing(!prevFollowing);
-    // After clicking, if I follow them and they already followed me → Companion.
-    // If I unfollow (was Companion → now just Follower) — we don't change isFollower,
-    // it's "they follow me" and doesn't depend on my follow state.
+
     try {
-      await api.toggleFollow(id, token);
-      // Re-fetch to be authoritative
-      const res = await api.getUserById(id, token);
+      await api.toggleFollow(targetId, token);
+      // Re-fetch to get the authoritative relationship
+      const res = await api.getUserProfile(identifier, token);
       if (res?.user) {
         setProfile(res.user);
         applyRelationship(res);
@@ -148,17 +198,18 @@ export default function ProfileView() {
   };
 
   const handleBlockToggle = async () => {
+    const targetId = String(profile?._id || identifier);
     if (!isBlocked && !window.confirm(`Block ${profile.name}? They will no longer be able to message you.`)) {
       return;
     }
     setBlockBusy(true);
     try {
       if (isBlocked) {
-        await api.unblockUser(id, token);
+        await api.unblockUser(targetId, token);
         setIsBlocked(false);
         fetchProfile();
       } else {
-        await api.blockUser(id, token);
+        await api.blockUser(targetId, token);
         setIsBlocked(true);
         setIsFollowing(false);
         setIsFollower(false);
@@ -186,7 +237,7 @@ export default function ProfileView() {
     setJudgeInviting(true);
     setJudgeMessage('');
     try {
-      await api.inviteJudge(eventId, id, token);
+      await api.inviteJudge(eventId, String(profile?._id || identifier), token);
       setJudgeMessage('Judge invitation sent.');
     } catch (err) {
       setJudgeMessage(err.message || 'Could not send judge invitation.');
@@ -195,7 +246,11 @@ export default function ProfileView() {
     }
   };
 
-  // Derive the relationship label + button state
+  // ---- Follow button state ----
+  // none follows      → Follow
+  // I follow them only → Following
+  // they follow me only → Follow Back
+  // both follow        → Companions
   const isMutual = isFollowing && isFollower;
   const followButton = isMutual
     ? { label: 'Companions', icon: Handshake, cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200' }
@@ -242,27 +297,17 @@ export default function ProfileView() {
   return (
     <div className="min-h-screen bg-[#F4F7FE] pb-20 font-sans">
 
-      {/* ============ BANNER (top strip) ============ */}
+      {/* ============ BANNER ============ */}
       <div className="relative w-full h-40 sm:h-56 lg:h-64 bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#003B99] overflow-hidden">
         {profile.bannerUrl && (
-          <img
-            src={profile.bannerUrl}
-            alt="Profile banner"
-            className="absolute inset-0 w-full h-full object-cover"
-          />
+          <img src={profile.bannerUrl} alt="Profile banner" className="absolute inset-0 w-full h-full object-cover" />
         )}
-
-        {/* Bottom seam darkening */}
         <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/40 to-transparent pointer-events-none" />
-
-        {/* Watermark when no banner */}
         {!profile.bannerUrl && (
           <div className="absolute top-4 right-0 w-40 h-40 sm:w-56 sm:h-56 opacity-20 pointer-events-none">
             <img src="/logo.png" alt="" className="w-full h-full object-contain filter blur-[2px] scale-150 translate-x-10" />
           </div>
         )}
-
-        {/* Top row */}
         <div className="absolute inset-x-0 top-0 z-20 flex items-start justify-between p-3 sm:p-4">
           <button
             onClick={() => navigate(-1)}
@@ -278,15 +323,30 @@ export default function ProfileView() {
       <div className="max-w-6xl mx-auto px-4 -mt-12 sm:-mt-14 relative z-10">
         <div className="bg-white rounded-2xl sm:rounded-3xl shadow-sm border border-gray-100 p-4 sm:p-6">
 
-          {/* Avatar + name */}
-          <div className="flex items-end gap-3 sm:gap-4">
-            <div className="relative shrink-0">
+          <div className="flex items-start gap-3 sm:gap-4">
+            <div className="shrink-0 flex flex-col items-center">
               <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-full border-4 border-white bg-[#E6F0FF] shadow-lg overflow-hidden -mt-2 sm:-mt-4">
                 <img
                   src={profile.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${profile.name}&backgroundColor=E6F0FF`}
                   alt="Profile"
                   className="w-full h-full object-cover"
                 />
+              </div>
+
+              <div className="mt-2 flex items-center gap-1 text-center">
+                <div className="flex flex-col items-center">
+                  <span className="text-gray-900 font-bold text-sm sm:text-base leading-none">
+                    {profile.followers?.length || 0}
+                  </span>
+                  <span className="text-[7px] sm:text-[8px] uppercase tracking-wider mt-0.5">Followers</span>
+                </div>
+                <div className="w-px h-5 bg-gray-200" />
+                <div className="flex flex-col items-center">
+                  <span className="text-gray-900 font-bold text-sm sm:text-base leading-none">
+                    {profile.following?.length || 0}
+                  </span>
+                  <span className="text-[7px] sm:text-[8px] uppercase tracking-wider mt-0.5">Following</span>
+                </div>
               </div>
             </div>
 
@@ -295,11 +355,18 @@ export default function ProfileView() {
                 <span className="truncate">{profile.name}</span>
                 <ShieldCheck size={15} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0" />
               </h1>
+
+              {/* Username — only rendered when the user has set one */}
+              {profile.username && (
+                <p className="text-gray-500 text-xs sm:text-sm font-semibold mt-0.5 truncate">
+                  @{profile.username}
+                </p>
+              )}
+
               <p className="text-[#00A3FF] text-xs sm:text-sm font-semibold mt-0.5 truncate">
                 {profile.occupation || 'Nexora Member'}{profile.company ? ` • ${profile.company}` : ''}
               </p>
 
-              {/* Rating chip */}
               <button
                 type="button"
                 onClick={scrollToReviews}
@@ -319,75 +386,46 @@ export default function ProfileView() {
                 <span className="text-gray-500 text-[10px]">({ratingsData.summary.count || 0} reviews)</span>
               </button>
 
-              {/* Meta */}
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-gray-500 text-[11px]">
                 {profile.email && (
                   <span className="flex items-center gap-1 truncate"><Mail size={12} /> {profile.email}</span>
-                )}
-                {(profile.address || profile.hometown) && (
-                  <span className="flex items-center gap-1 truncate">
-                    <MapPin size={12} /> {profile.hometown || profile.address}
-                  </span>
                 )}
               </div>
             </div>
           </div>
 
-          {/* Stats row */}
-          <div className="flex items-center gap-4 sm:gap-6 mt-4 pt-4 border-t border-gray-100">
-            <div className="flex flex-col items-center flex-1">
-              <span className="text-gray-900 font-bold text-sm sm:text-lg">{posts.length}</span>
-              <span className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider">Posts</span>
-            </div>
-            <div className="flex flex-col items-center flex-1">
-              <span className="text-gray-900 font-bold text-sm sm:text-lg">{profile.followers?.length || 0}</span>
-              <span className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider">Followers</span>
-            </div>
-            <div className="flex flex-col items-center flex-1">
-              <span className="text-gray-900 font-bold text-sm sm:text-lg">{profile.following?.length || 0}</span>
-              <span className="text-gray-500 text-[10px] sm:text-xs uppercase tracking-wider">Following</span>
-            </div>
-          </div>
-
-          {/* Action row */}
-          <div className="mt-4 flex flex-wrap items-center gap-2">
+          {/* ACTION ROW */}
+          <div className="mt-4 flex items-center gap-2">
             <button
               onClick={handleFollowToggle}
               disabled={followBusy || blockBusy}
-              className={`flex-1 min-w-[140px] flex items-center justify-center gap-2 py-2.5 rounded-xl text-sm font-bold transition disabled:opacity-60 ${followButton.cls}`}
+              className={`flex-1 min-w-0 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-sm font-bold transition disabled:opacity-60 ${followButton.cls}`}
             >
-              {followBusy ? <Loader2 size={16} className="animate-spin" /> : <FollowBtnIcon size={16} />}
-              {followButton.label}
+              {followBusy ? <Loader2 size={16} className="animate-spin shrink-0" /> : <FollowBtnIcon size={16} className="shrink-0" />}
+              <span className="truncate">{followButton.label}</span>
             </button>
 
             <button
               type="button"
-              onClick={() => navigate(`/messages/${id}`)}
-              className="flex items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50 transition"
+              onClick={() => navigate(`/messages/${String(profile?._id || identifier)}`)}
+              className="flex-1 min-w-0 flex items-center justify-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm font-bold text-gray-700 hover:bg-gray-50 transition"
             >
-              <MessageCircle size={16} /> Message
+              <MessageCircle size={16} className="shrink-0" />
+              <span className="truncate">Message</span>
             </button>
-
-            {searchParams.get('fromJudgeInvite') && (
-              <button
-                type="button"
-                onClick={handleInviteJudge}
-                disabled={judgeInviting}
-                className="flex items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-700 hover:bg-indigo-100 transition disabled:opacity-50"
-              >
-                <Gavel size={16} /> {judgeInviting ? 'Sending…' : 'Add as Judge'}
-              </button>
-            )}
 
             <button
               type="button"
               onClick={handleBlockToggle}
               disabled={blockBusy}
-              className="flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 transition disabled:opacity-50"
+              className="shrink-0 flex items-center justify-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 transition disabled:opacity-50"
               aria-label={isBlocked ? 'Unblock user' : 'Block user'}
+              title={isBlocked ? 'Unblock user' : 'Block user'}
             >
-              <ShieldBan size={16} />
-              <span className="hidden sm:inline">{blockBusy ? '…' : isBlocked ? 'Unblock' : 'Block'}</span>
+              <ShieldBan size={16} className="shrink-0" />
+              <span className="hidden sm:inline">
+                {blockBusy ? '…' : isBlocked ? 'Unblock' : 'Block'}
+              </span>
             </button>
           </div>
 
@@ -395,7 +433,6 @@ export default function ProfileView() {
             <p className="mt-2 text-xs font-semibold text-indigo-700">{judgeMessage}</p>
           )}
 
-          {/* Bio */}
           {profile.bio && (
             <p className="mt-4 pt-4 border-t border-gray-100 text-sm text-gray-700 leading-6 whitespace-pre-wrap break-words">
               {profile.bio}
@@ -423,7 +460,7 @@ export default function ProfileView() {
                 {mutuals.map((m) => (
                   <button
                     key={m._id}
-                    onClick={() => navigate(`/profile/${m._id}`)}
+                    onClick={() => navigate(profileUrl(m))}
                     className="flex flex-col items-center min-w-[64px] hover:opacity-80 transition"
                   >
                     <img
@@ -594,7 +631,6 @@ export default function ProfileView() {
             </div>
           </motion.div>
 
-          {/* Skills */}
           {Array.isArray(profile.skills) && profile.skills.length > 0 && (
             <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
               <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -610,7 +646,6 @@ export default function ProfileView() {
             </motion.div>
           )}
 
-          {/* Hobbies */}
           {Array.isArray(profile.hobbies) && profile.hobbies.length > 0 && (
             <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
               <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -626,7 +661,6 @@ export default function ProfileView() {
             </motion.div>
           )}
 
-          {/* Social Links */}
           {Array.isArray(profile.socialLinks) && profile.socialLinks.length > 0 && (
             <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
               <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -648,7 +682,6 @@ export default function ProfileView() {
             </motion.div>
           )}
 
-          {/* Reviews */}
           <motion.div ref={reviewsRef} variants={fadeInUp} className="scroll-mt-24 bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
               <Star size={18} className="text-amber-400 fill-amber-400" /> Ratings &amp; Reviews
@@ -680,7 +713,7 @@ export default function ProfileView() {
                       />
                       <button
                         type="button"
-                        onClick={() => navigate(`/profile/${rating.rater?._id}`)}
+                        onClick={() => navigate(profileUrl(rating.rater))}
                         className="truncate text-xs font-bold text-gray-800 hover:text-[#00A3FF]"
                       >
                         {rating.rater?.name || 'User'}
@@ -707,7 +740,6 @@ export default function ProfileView() {
             )}
           </motion.div>
 
-          {/* Posts */}
           <motion.div variants={fadeInUp} className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100">
             <h2 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
               <span className="w-1.5 h-5 bg-[#00A3FF] rounded-full block" /> Posts

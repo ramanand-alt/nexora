@@ -194,18 +194,22 @@ exports.unblockUser = async (req, res) => {
 // ============================================================
 exports.getUserProfile = async (req, res) => {
   try {
-    const targetUserId = req.params.id;
+    const identifier = String(req.params.id || '');
     const currentUserId = req.userId ? String(req.userId) : null;
+    const lookup = mongoose.Types.ObjectId.isValid(identifier)
+      ? { _id: identifier }
+      : { username: identifier.toLowerCase() };
 
     const targetUser = await User.findOne({
-      _id: targetUserId,
+      ...lookup,
       isBlocked: { $ne: true },
       isDeactivated: { $ne: true },
     })
       .select('-password -notifications -blockedUsers')
-      .populate('followers', 'name occupation profileImageUrl')
-      .populate('following', 'name occupation profileImageUrl');
+      .populate('followers', 'name username occupation profileImageUrl')
+      .populate('following', 'name username occupation profileImageUrl');
     if (!targetUser) return res.status(404).json({ error: 'User not found' });
+    const targetUserId = String(targetUser._id);
 
     const blockSets = await getBlockSets(currentUserId);
     if (
@@ -219,15 +223,18 @@ exports.getUserProfile = async (req, res) => {
     if (!currentUserId) {
       const posts = await Post.find({ author: targetUserId, visibility: 'public' })
         .select('+viewers')
-        .populate('author', 'name occupation profileImageUrl')
+        .populate('author', 'name username occupation profileImageUrl')
         .populate('business', 'brandName legalName logoUrl')
-        .populate('comments.user', 'name profileImageUrl')
-        .populate('comments.replies.user', 'name profileImageUrl')
+        .populate('comments.user', 'name username profileImageUrl')
+        .populate('comments.replies.user', 'name username profileImageUrl')
         .sort({ createdAt: -1 });
 
       return res.status(200).json({
         user: targetUser,
+        canonicalUsername: targetUser.username || null,
+        canonicalId: targetUserId,
         isFollowing: false,
+        isFollower: false,
         isBlockedByMe: false,
         relationship: 'None',
         mutualFriends: [],
@@ -264,10 +271,10 @@ exports.getUserProfile = async (req, res) => {
 
     let posts = await Post.find(postQuery)
       .select('+viewers')
-      .populate('author', 'name occupation profileImageUrl')
+      .populate('author', 'name username occupation profileImageUrl')
       .populate('business', 'brandName legalName logoUrl')
-      .populate('comments.user', 'name profileImageUrl')
-      .populate('comments.replies.user', 'name profileImageUrl')
+      .populate('comments.user', 'name username profileImageUrl')
+      .populate('comments.replies.user', 'name username profileImageUrl')
       .sort({ createdAt: -1 });
 
     if (!isOwner) {
@@ -284,7 +291,10 @@ exports.getUserProfile = async (req, res) => {
 
     return res.status(200).json({
       user: targetUser,
+      canonicalUsername: targetUser.username || null,
+      canonicalId: targetUserId,
       isFollowing,
+      isFollower,
       isBlockedByMe: includesId(currentUser.blockedUsers, targetUserId),
       relationship,
       mutualFriends,
@@ -319,7 +329,7 @@ exports.getSuggestions = async (req, res) => {
       isBlocked: { $ne: true },
       isDeactivated: { $ne: true },
     })
-      .select('name occupation followers profileImageUrl')
+      .select('name username occupation followers profileImageUrl')
       .limit(20);
 
     const suggestions = potentialUsers
@@ -547,7 +557,12 @@ exports.getPostById = async (req, res) => {
 // ============================================================
 exports.getUserPosts = async (req, res) => {
   try {
-    const targetUserId = req.params.id;
+    const identifier = String(req.params.id || '');
+    const targetUser = mongoose.Types.ObjectId.isValid(identifier)
+      ? await User.findById(identifier).select('_id username')
+      : await User.findOne({ username: identifier.toLowerCase() }).select('_id username');
+    if (!targetUser) return res.status(404).json({ error: 'User not found' });
+    const targetUserId = String(targetUser._id);
     const viewerId = String(req.userId);
     const isOwner = targetUserId === viewerId;
     const blockSets = await getBlockSets(viewerId);
@@ -564,10 +579,10 @@ exports.getUserPosts = async (req, res) => {
 
     const posts = await Post.find(query)
       .select('+viewers')
-      .populate('author', 'name occupation profileImageUrl')
+      .populate('author', 'name username occupation profileImageUrl')
       .populate('business', 'brandName legalName logoUrl')
-      .populate('comments.user', 'name profileImageUrl')
-      .populate('comments.replies.user', 'name profileImageUrl')
+      .populate('comments.user', 'name username profileImageUrl')
+      .populate('comments.replies.user', 'name username profileImageUrl')
       .sort({ createdAt: -1 });
 
     if (isOwner) {
@@ -636,7 +651,7 @@ exports.updatePostVisibility = async (req, res) => {
 exports.getNotifications = async (req, res) => {
   try {
     const user = await User.findById(req.userId)
-      .populate('notifications.sender', 'name profileImageUrl')
+      .populate('notifications.sender', 'name username profileImageUrl')
       .select('notifications');
     if (!user) return res.status(404).json({ error: 'User not found' });
 
@@ -804,7 +819,7 @@ exports.getPostLikers = async (req, res) => {
       return res.status(400).json({ error: 'Invalid post id' });
     }
     const post = await Post.findById(req.params.id)
-      .populate('likes', 'name profileImageUrl occupation')
+      .populate('likes', 'name username profileImageUrl occupation')
       .populate('author', 'name profileImageUrl')
       .select('author likes');
     if (!post) return res.status(404).json({ error: 'Post not found' });

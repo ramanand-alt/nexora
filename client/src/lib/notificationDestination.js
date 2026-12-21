@@ -1,3 +1,4 @@
+import { profileUrl } from './profileUrl';
 const getId = (value) => String(value?._id || value?.id || value || '');
 
 export function getNotificationDestination(notification) {
@@ -20,8 +21,7 @@ export function getNotificationDestination(notification) {
   const targetId = getId(notification.targetId);
 
   if (notification.targetType === 'profile') {
-    const profileId = targetId || getId(notification.sender);
-    return profileId ? `/profile/${encodeURIComponent(profileId)}` : null;
+    return notification.sender ? profileUrl(notification.sender) : (targetId ? profileUrl(targetId) : null);
   }
 
   if (notification.targetType === 'post' && targetId) {
@@ -41,8 +41,7 @@ export function getNotificationDestination(notification) {
   }
 
   if (notification.type === 'follow') {
-    const senderId = getId(notification.sender);
-    return senderId ? `/profile/${encodeURIComponent(senderId)}` : null;
+    return notification.sender ? profileUrl(notification.sender) : null;
   }
 
   return null;

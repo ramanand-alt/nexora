@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, UserPlus, UserCheck, Users, HeartHandshake } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
+import { profileUrl } from '../lib/profileUrl';
 
 export default function Network() {
   const { user } = useAuth();
@@ -60,14 +61,14 @@ export default function Network() {
 
     return users.map((u) => (
       <div key={u._id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
-        <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(`/profile/${u._id}`)}>
+        <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(profileUrl(u))}>
           <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${u.name}`} className="w-12 h-12 rounded-full bg-gray-50" />
           <div>
             <h4 className="text-sm font-bold text-gray-900">{u.name}</h4>
             <p className="text-xs text-gray-500">{u.occupation || 'Member'}</p>
           </div>
         </div>
-        <button onClick={() => navigate(`/profile/${u._id}`)} className="text-xs font-bold px-4 py-1.5 rounded-full bg-blue-50 text-[#00A3FF] hover:bg-blue-100 transition">
+        <button onClick={() => navigate(profileUrl(u))} className="text-xs font-bold px-4 py-1.5 rounded-full bg-blue-50 text-[#00A3FF] hover:bg-blue-100 transition">
           View Profile
         </button>
       </div>
@@ -119,7 +120,7 @@ export default function Network() {
                 <div className="space-y-3">
                   {data.suggestions.map((s) => (
                     <div key={s._id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
-                      <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(`/profile/${s._id}`)}>
+                      <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(profileUrl(s))}>
                         <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${s.name}`} className="w-12 h-12 rounded-full bg-gray-50" />
                         <div>
                           <h4 className="text-sm font-bold text-gray-900">{s.name}</h4>

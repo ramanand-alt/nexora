@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
 import GoogleLoginButton from '../components/GoogleLoginButton';
+import { api } from '../lib/api';
 
 // ---------- Animation variants (shared style) ----------
 const fadeInUp = {
@@ -108,25 +109,83 @@ const EyeOffIcon = () => (
 
 // ---------- Page ----------
 export default function Login() {
-  const { login } = useAuth();
+  const { login, restoreSession, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false); // 👈 new state
+  const [reactivationState, setReactivationState] = useState(() => {
+    const data = location.state?.reactivation;
+    return data?.token
+      ? {
+          token: data.token,
+          deletionPending: Boolean(data.deletionPending),
+          deletionInfo: data.deletionInfo || null,
+        }
+      : null;
+  });
 
   const onChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const handleDeactivatedLogin = useCallback((data) => {
+    if (!data?.token) {
+      setError('Could not start account reactivation. Please sign in again.');
+      return;
+    }
+    setError('');
+    setReactivationState({
+      token: data.token,
+      deletionPending: Boolean(data.deletionPending),
+      deletionInfo: data.deletionInfo || null,
+    });
+  }, []);
 
   const onSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSubmitting(true);
     try {
-      await login(form.email, form.password);
-      navigate(location.state?.from || '/home', { replace: true });
+      const authenticatedUser = await login(form.email, form.password);
+      if (
+        authenticatedUser?.mandatorySinceStart &&
+        authenticatedUser?.needsProfileCompletion
+      ) {
+        navigate('/complete-profile', { replace: true });
+      } else {
+        navigate(location.state?.from || '/home', { replace: true });
+      }
     } catch (err) {
-      setError(err.message);
+      if (err?.data?.deactivated) {
+        handleDeactivatedLogin(err.data);
+      } else {
+        setError(err.message);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const reactivateAccount = async () => {
+    if (!reactivationState?.token) return;
+    setSubmitting(true);
+    setError('');
+    let reactivated = false;
+    try {
+      const { token } = await api.reactivateAccount(reactivationState.token);
+      reactivated = true;
+      setReactivationState(null);
+      const authenticatedUser = await restoreSession(token);
+      navigate(
+        authenticatedUser?.mandatorySinceStart && authenticatedUser?.needsProfileCompletion
+          ? '/complete-profile'
+          : '/home',
+        { replace: true }
+      );
+    } catch (err) {
+      if (reactivated || err.status === 410) setReactivationState(null);
+      setError(err.message || 'Could not reactivate account.');
     } finally {
       setSubmitting(false);
     }
@@ -302,7 +361,7 @@ export default function Login() {
           </motion.div>
 
           <motion.div variants={fadeInUp} className="mb-7">
-            <GoogleLoginButton />
+            <GoogleLoginButton onDeactivated={handleDeactivatedLogin} />
           </motion.div>
 
           {/* Signup link */}
@@ -320,6 +379,65 @@ export default function Login() {
           </motion.p>
         </motion.div>
       </motion.div>
+      {reactivationState && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reactivation-title"
+            className="w-full max-w-md rounded-2xl bg-white p-6 text-gray-900 shadow-2xl"
+          >
+            <div className="mb-4 text-center">
+              <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-2xl font-bold text-amber-500">
+                !
+              </div>
+              <h2 id="reactivation-title" className="text-lg font-bold">
+                {reactivationState.deletionPending
+                  ? 'Account Scheduled for Deletion'
+                  : 'Account Deactivated'}
+              </h2>
+              <p className="mt-2 text-sm text-gray-600">
+                {reactivationState.deletionPending
+                  ? `Your account is scheduled for deletion on ${
+                      reactivationState.deletionInfo?.scheduledFor
+                        ? new Date(reactivationState.deletionInfo.scheduledFor).toLocaleDateString()
+                        : 'the displayed deadline'
+                    }${
+                      Number.isFinite(reactivationState.deletionInfo?.daysLeft)
+                        ? ` (${reactivationState.deletionInfo.daysLeft} day(s) remaining)`
+                        : ''
+                    }. Reactivate before then to cancel deletion.`
+                  : 'Your account is deactivated. Reactivate it to restore access.'}
+              </p>
+            </div>
+            {error && <p className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600" role="alert">{error}</p>}
+            <div className="mt-6 flex gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  setReactivationState(null);
+                  setError('');
+                  setForm({ email: '', password: '' });
+                  logout();
+                  navigate('/login', { replace: true, state: null });
+                }}
+                className="flex-1 rounded-xl bg-gray-100 py-3 text-sm font-bold text-gray-700 hover:bg-gray-200 disabled:opacity-50"
+              >
+                Log Out
+              </button>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={reactivateAccount}
+                className="flex-1 rounded-xl bg-[#00A3FF] py-3 text-sm font-bold text-white hover:bg-blue-600 disabled:opacity-50"
+              >
+                {submitting ? 'Reactivating…' : 'Reactivate Account'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { X, UserPlus, Heart, MessageCircle, Share2, Bell } from 'lucide-react';
 import { api } from '../../lib/api';
 import { getNotificationDestination } from '../../lib/notificationDestination';
+import { profileUrl } from '../../lib/profileUrl';
 
 const iconFor = (type) => {
   switch (type) {
@@ -27,7 +28,7 @@ function NotificationPreview({ notification, onClick, navigate, onClose }) {
         onClick={() => {
           if (!notification.sender?._id) return;
           onClose();
-          navigate(`/profile/${notification.sender._id}`);
+          navigate(profileUrl(notification.sender));
         }}
         className="w-7 h-7 rounded-full bg-gray-50 flex items-center justify-center shrink-0 border border-gray-100"
       >
@@ -41,7 +42,7 @@ function NotificationPreview({ notification, onClick, navigate, onClose }) {
               event.stopPropagation();
               if (!notification.sender?._id) return;
               onClose();
-              navigate(`/profile/${notification.sender._id}`);
+              navigate(profileUrl(notification.sender));
             }}
             className="hover:underline"
           >

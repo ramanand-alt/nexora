@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 
 const GOOGLE_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 
-export default function GoogleLoginButton({ text = 'continue_with' }) {
+export default function GoogleLoginButton({ text = 'continue_with', onDeactivated }) {
   const navigate = useNavigate();
   const { googleLogin } = useAuth();
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
@@ -23,15 +23,24 @@ export default function GoogleLoginButton({ text = 'continue_with' }) {
     setIsSubmitting(true);
     try {
       const result = await googleLogin(response.credential);
-      navigate(result.needsProfileCompletion ? '/complete-profile' : '/home', {
+      navigate(
+        result.mandatorySinceStart && result.needsProfileCompletion
+          ? '/complete-profile'
+          : '/home',
+        {
         replace: true,
-      });
+        }
+      );
     } catch (err) {
-      setError(err.message || 'Google sign-in failed.');
+      if (err?.data?.deactivated && onDeactivated) {
+        onDeactivated(err.data);
+      } else {
+        setError(err.message || 'Google sign-in failed.');
+      }
     } finally {
       setIsSubmitting(false);
     }
-  }, [googleLogin, navigate]);
+  }, [googleLogin, navigate, onDeactivated]);
 
   useEffect(() => {
     if (!clientId) return undefined;

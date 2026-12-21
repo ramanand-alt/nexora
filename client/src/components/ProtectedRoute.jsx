@@ -11,7 +11,8 @@ export default function ProtectedRoute({ children }) {
       </div>
     );
   }
-  return isAuthenticated
-    ? children
-    : <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  }
+  return children;
 }

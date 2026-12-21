@@ -3,14 +3,24 @@ const mongoose = require('mongoose');
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
+    username: { type: String, trim: true, lowercase: true, unique: true, sparse: true, maxlength: 30 },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true, minlength: 6, select: false },
     mpinHash: { type: String, select: false },
     mpinSetAt: { type: Date },
     googleId: { type: String, sparse: true, index: true },
     needsProfileCompletion: { type: Boolean, default: false },
+    mandatorySinceStart: { type: Boolean, default: false },
+    profileMissingFields: [{ type: String }],
+    nameChangedAt: { type: Date },
+    usernameChangedAt: { type: Date },
     gender: { type: String, enum: ['Male', 'Female', 'Other', ''] },
     dob: { type: Date },
+    country: { type: String, trim: true },
+    province: { type: String, trim: true },
+    district: { type: String, trim: true },
+    municipality: { type: String, trim: true },
+    tole: { type: String, trim: true },
     address: { type: String, trim: true },
     education: { type: String, trim: true },
     occupation: { type: String, trim: true },
@@ -23,6 +33,14 @@ const userSchema = new mongoose.Schema(
     isBlocked: { type: Boolean, default: false },
     isDeactivated: { type: Boolean, default: false },
     deactivatedAt: { type: Date },
+    deletionRequestedAt: { type: Date, default: null },
+    deletionScheduledFor: { type: Date, default: null },
+    deletionReason: { type: String, trim: true, maxlength: 500, default: null },
+    deletionVerificationMethod: {
+      type: String,
+      enum: ['password', 'otp', null],
+      default: null,
+    },
     coins: { type: Number, default: 0 },
 
     // --- NEW FIELDS ---
@@ -108,6 +126,12 @@ const userSchema = new mongoose.Schema(
     }
   },
   { timestamps: true }
+);
+
+userSchema.index({ username: 1 }, { unique: true, sparse: true });
+userSchema.index(
+  { deletionScheduledFor: 1 },
+  { partialFilterExpression: { deletionScheduledFor: { $type: 'date' } } }
 );
 
 module.exports = mongoose.models.User || mongoose.model('User', userSchema);

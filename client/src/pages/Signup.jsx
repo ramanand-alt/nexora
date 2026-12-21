@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../context/AuthContext';
@@ -103,6 +103,13 @@ function AnimatedLogo({ size = 'md' }) {
 export default function Signup() {
   const { signup } = useAuth();
   const navigate = useNavigate();
+  const handleDeactivatedLogin = useCallback((data) => {
+    if (!data?.token) return;
+    navigate('/login', {
+      replace: true,
+      state: { reactivation: data },
+    });
+  }, [navigate]);
 
   // ================= STATES =================
 
@@ -363,6 +370,11 @@ export default function Signup() {
 
         // Complete address saved as one string
         address: getCompleteAddress(),
+        country: formData.country.trim(),
+        province: formData.province.trim(),
+        district: formData.district.trim(),
+        municipality: formData.municipality.trim(),
+        tole: formData.tole.trim(),
 
         // Professional Information
         education: formData.education || undefined,
@@ -382,9 +394,13 @@ export default function Signup() {
           : [],
       };
 
-      await signup(formattedData);
-
-      navigate('/home', { replace: true });
+      const registeredUser = await signup(formattedData);
+      navigate(
+        registeredUser?.mandatorySinceStart && registeredUser?.needsProfileCompletion
+          ? '/complete-profile'
+          : '/home',
+        { replace: true }
+      );
 
     } catch (err) {
       console.error('Signup Error Details:', err);
@@ -1108,7 +1124,10 @@ export default function Signup() {
                   <span className="text-xs text-gray-400">or sign up with</span>
                   <hr className="flex-1 border-white/10" />
                 </div>
-                <GoogleLoginButton text="signup_with" />
+                <GoogleLoginButton
+                  text="signup_with"
+                  onDeactivated={handleDeactivatedLogin}
+                />
               </>
             )}
 

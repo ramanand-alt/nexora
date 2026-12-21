@@ -17,12 +17,12 @@ exports.unifiedSearch = async (req, res) => {
       _id: { $nin: [...getHiddenUserIds(blockSets)] },
       isBlocked: { $ne: true },
       isDeactivated: { $ne: true },
-      $or: [{ name: rx }, { occupation: rx }, { skills: rx }],
+      $or: [{ name: rx }, { username: rx }, { occupation: rx }, { skills: rx }],
     };
 
     const [users, companies, events] = await Promise.all([
       User.find(userFilter)
-        .select('name occupation profileImageUrl company')
+        .select('name username occupation profileImageUrl company')
         .limit(10)
         .lean(),
       Business.find({

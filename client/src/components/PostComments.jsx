@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Heart, Loader2, MessageCircle, Send, Trash2, X } from 'lucide-react';
 import { api } from '../lib/api';
+import { profileUrl } from '../lib/profileUrl';
 
 const getId = (value) => String(value?._id || value?.id || value || '');
 
@@ -198,7 +199,7 @@ export default function PostComments({
             >
               <button
                 type="button"
-                onClick={() => commentAuthorId && navigate(`/profile/${commentAuthorId}`)}
+                onClick={() => comment.user && navigate(profileUrl(comment.user))}
                 className="shrink-0 rounded-full"
               >
                 <img
@@ -212,7 +213,7 @@ export default function PostComments({
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
-                      onClick={() => commentAuthorId && navigate(`/profile/${commentAuthorId}`)}
+                      onClick={() => comment.user && navigate(profileUrl(comment.user))}
                       className="text-xs font-bold text-gray-900 truncate hover:underline"
                     >
                       {comment.user?.name || 'User'}
@@ -290,7 +291,7 @@ export default function PostComments({
                         >
                           <button
                             type="button"
-                            onClick={() => getId(reply.user) && navigate(`/profile/${getId(reply.user)}`)}
+                            onClick={() => reply.user && navigate(profileUrl(reply.user))}
                             className="shrink-0 rounded-full"
                           >
                             <img
@@ -303,7 +304,7 @@ export default function PostComments({
                             <div className="flex items-center justify-between gap-2">
                               <button
                                 type="button"
-                                onClick={() => getId(reply.user) && navigate(`/profile/${getId(reply.user)}`)}
+                                onClick={() => reply.user && navigate(profileUrl(reply.user))}
                                 className="text-[11px] font-bold text-gray-800 truncate hover:underline"
                               >
                                 {reply.user?.name || 'User'}

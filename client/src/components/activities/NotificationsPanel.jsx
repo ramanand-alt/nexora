@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { UserPlus, Heart, MessageCircle, Share2, Bell } from 'lucide-react';
 import { api } from '../../lib/api';
 import { getNotificationDestination } from '../../lib/notificationDestination';
+import { profileUrl } from '../../lib/profileUrl';
 
 const iconFor = (type) => {
   switch (type) {
@@ -36,7 +37,7 @@ function NotifRow({ notification, onOpen, navigate }) {
             role="link"
             onClick={(event) => {
               event.stopPropagation();
-              if (notification.sender?._id) navigate(`/profile/${notification.sender._id}`);
+              if (notification.sender) navigate(profileUrl(notification.sender));
             }}
             className="font-bold hover:underline"
           >

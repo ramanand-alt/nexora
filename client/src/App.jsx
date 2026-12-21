@@ -8,6 +8,7 @@ import { SocketProvider } from './context/SocketContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import UnifiedSearchResults from './components/search/UnifiedSearchResults';
+import ProfileCompletionGate from './components/ProfileCompletionGate';
 
 // Eager: tiny auth pages that are often the first hit
 import Welcome from './pages/Welcome';
@@ -107,6 +108,7 @@ function AppRoutes() {
 
         {/* Auth-only routes */}
         <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+          <Route path="/home" element={<Discover />} />
           <Route path="/post/:id" element={<PostDetails />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="/activities" element={<Activities />} />
@@ -124,7 +126,7 @@ function AppRoutes() {
           <Route path="/settings/nexon-memory" element={<NexonMemorySettings />} />
           <Route path="/network" element={<Network />} />
           <Route path="/premium" element={<Premium />} />
-          <Route path="/profile/:id" element={<ProfileView />} />
+          <Route path="/profile/:identifier" element={<ProfileView />} />
           <Route path="/wallet" element={<Wallet />} />
           <Route path="/job/:id/apply" element={<ApplyJob />} />
           <Route path="/messages" element={<Messages />} />
@@ -148,7 +150,9 @@ export default function App() {
       <SocketProvider>
         <BrowserRouter>
           {/* <VoiceWakeProvider> */}
-            <AppRoutes />
+            <ProfileCompletionGate>
+              <AppRoutes />
+            </ProfileCompletionGate>
           {/* </VoiceWakeProvider> */}
         </BrowserRouter>
       </SocketProvider>

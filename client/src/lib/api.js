@@ -26,7 +26,10 @@ async function request(path, { method = 'GET', body, token, formData, signal } =
     const message = data.detail && data.detail !== data.error
       ? `${data.error || 'Request failed'}: ${data.detail}`
       : data.error || `Request failed (${res.status})`;
-    throw new Error(message);
+      const error = new Error(message);
+      error.status = res.status;
+      error.data = data;
+      throw error;
   }
   return data;
 }
@@ -40,6 +43,12 @@ export const api = {
     request('/api/auth/google', { method: 'POST', body: { credential } }),
   searchUsers: (query, token) =>
     request(`/api/auth/search?q=${encodeURIComponent(query)}`, { token }),
+  checkUsername: (username, token) =>
+    request(`/api/auth/username/check?u=${encodeURIComponent(username)}`, { token }),
+  usernameSuggestions: (query, token) =>
+    request(`/api/auth/username/suggestions?q=${encodeURIComponent(query)}`, { token }),
+  updateAccount: (data, token) =>
+    request('/api/auth/account', { method: 'PUT', body: data, token }),
   me: (token) => request('/api/auth/me', { token }),
   khaltiInitiate: (amount, token) =>
     request('/api/wallet/khalti/initiate', { method: 'POST', body: { amount }, token }),
@@ -69,6 +78,8 @@ export const api = {
     request(`/api/wallet/linked/${id}`, { method: 'DELETE', token }),
   toggleFollow: (id, token) => request(`/api/social/follow/${id}`, { method: 'POST', token }),
   getUserById: (id, token) => request(`/api/social/user/${id}`, { token }),
+  getUserProfile: (identifier, token) =>
+    request(`/api/social/user/${encodeURIComponent(identifier)}`, { token }),
   rateUser: (id, data, token) => request(`/api/social/user/${id}/rate`, { method: 'POST', body: data, token }),
   deleteRating: (id, token) => request(`/api/social/user/${id}/rate`, { method: 'DELETE', token }),
   getUserRatings: (id, token) => request(`/api/social/user/${id}/ratings`, { token }),
@@ -118,10 +129,14 @@ export const api = {
   unblockUser: (id, token) => request(`/api/social/block/${id}`, { method: 'DELETE', token }),
   changePassword: (data, token) =>
     request('/api/auth/change-password', { method: 'PUT', body: data, token }),
-  deactivateAccount: (token) =>
-    request('/api/auth/deactivate', { method: 'POST', token }),
-  deleteAccount: (token) =>
-    request('/api/auth/account', { method: 'DELETE', token }),
+  deactivateAccount: (data, token) =>
+    request('/api/auth/account/deactivate', { method: 'POST', body: data, token }),
+  requestDeletionOTP: (token) =>
+    request('/api/auth/account/deletion-otp', { method: 'POST', token }),
+  reactivateAccount: (token) =>
+    request('/api/auth/account/reactivate', { method: 'POST', token }),
+  requestDeletion: (data, token) =>
+    request('/api/auth/account/delete', { method: 'POST', body: data, token }),
 
   getMyBusiness: (token) => request('/api/social/business/my', { token }),
   registerBusiness: (data, token) => request('/api/social/business/register', { method: 'POST', body: data, token }),

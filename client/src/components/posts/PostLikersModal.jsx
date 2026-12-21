@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, X } from 'lucide-react';
 import { api } from '../../lib/api';
+import { profileUrl } from '../../lib/profileUrl';
 
 export default function PostLikersModal({ postId, onClose, token }) {
   const navigate = useNavigate();
@@ -31,7 +32,7 @@ export default function PostLikersModal({ postId, onClose, token }) {
             <button
               type="button"
               key={liker._id}
-              onClick={() => { onClose(); navigate(`/profile/${liker._id}`); }}
+              onClick={() => { onClose(); navigate(profileUrl(liker)); }}
               className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-gray-50 text-left"
             >
               <img src={liker.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(liker.name)}`} alt="" className="w-10 h-10 rounded-full border border-gray-200" />

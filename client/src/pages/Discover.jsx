@@ -14,6 +14,7 @@ import PostComments from '../components/PostComments';
 import StoryViewer from '../components/messages/StoryViewer';
 import RichTextContent from '../components/RichTextContent';
 import { getRichTextPlainText } from '../lib/richText';
+import { profileUrl } from '../lib/profileUrl';
 // import UnifiedSearchResults from '../components/search/UnifiedSearchResults';
 
 const fadeInUp = { hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.4, ease: 'easeOut' } } };
@@ -610,7 +611,7 @@ export default function Discover() {
                       <div className="flex gap-4 overflow-x-auto hide-scrollbar pb-2">
                         {suggestions.map((s) => (
                           <div key={s._id} className="flex flex-col items-center min-w-[80px]">
-                            <img src={getUserAvatar(s)} className="w-14 h-14 rounded-full bg-gray-100 border-2 border-white shadow-sm cursor-pointer hover:opacity-80 transition object-cover" onClick={() => navigate(`/profile/${s._id}`)} alt={s.name} />
+                            <img src={getUserAvatar(s)} className="w-14 h-14 rounded-full bg-gray-100 border-2 border-white shadow-sm cursor-pointer hover:opacity-80 transition object-cover" onClick={() => navigate(profileUrl(s))} alt={s.name} />
                             <span className="text-[11px] font-bold text-gray-800 mt-1 truncate w-20 text-center">{(typeof s.name === 'string' && s.name.trim().split(/\s+/)[0]) || 'User'}</span>
                             <button onClick={() => isGuest ? navigate('/login', { state: { from: '/discover' } }) : handleFollowSuggestion(s._id)} className="text-[10px] font-bold text-[#00A3FF] bg-blue-50 px-4 py-1 rounded-full hover:bg-blue-100 transition mt-1">Follow</button>
                           </div>

@@ -17,18 +17,20 @@ function setupSocket(io) {
       return next(new Error('Invalid token'));
     }
 
-    if (!payload.id || !mongoose.Types.ObjectId.isValid(payload.id)) {
+    if (payload.purpose || !payload.id || !mongoose.Types.ObjectId.isValid(payload.id)) {
       return next(new Error('Invalid token'));
     }
 
     let user;
     try {
-      user = await User.findById(payload.id).select('_id');
+      user = await User.findById(payload.id).select('_id isBlocked isDeactivated deletionScheduledFor');
     } catch (error) {
       console.error('Socket authentication lookup failed:', error);
       return next(new Error('Authentication service unavailable'));
     }
-    if (!user) return next(new Error('User not found'));
+    if (!user || user.isBlocked || user.isDeactivated || user.deletionScheduledFor) {
+      return next(new Error('Account is unavailable'));
+    }
     socket.userId = String(user._id);
     return next();
   });

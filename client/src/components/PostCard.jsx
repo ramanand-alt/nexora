@@ -14,6 +14,7 @@ import PostComments from './PostComments';
 import RichTextContent from './RichTextContent';
 import { getRichTextPlainText } from '../lib/richText';
 import PostLikersModal from './posts/PostLikersModal';
+import { profileUrl } from '../lib/profileUrl';
 
 const visibilityMeta = {
   public:     { icon: Globe,  label: 'Public',     color: 'text-green-600' },
@@ -97,7 +98,7 @@ export default function PostCard({
     : getUserAvatar(author);
   const profileLink = isBusinessPost
     ? `/company/${business._id}`
-    : (author?._id ? `/profile/${author._id}` : null);
+    : profileUrl(author);
   const isOwner = Boolean(
     userId && authorId && String(authorId) === String(userId)
   );

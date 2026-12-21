@@ -8,6 +8,7 @@ const rateLimit = require('express-rate-limit');
 const connectDB = require('./config/db');
 const { Server } = require('socket.io');
 const { setupSocket } = require('./socket');
+const { startCleanupWorker } = require('./workers/cleanupDeletedAccounts');
 
 // FIX: validate required env at boot
 const REQUIRED_ENV = [
@@ -78,6 +79,8 @@ const otpLimiter = rateLimit({
 app.get('/', (_req, res) => res.json({ ok: true, service: 'Nexora API' }));
 
 app.use('/api/auth/request-otp', otpLimiter);
+app.use('/api/auth/account/deletion-otp', otpLimiter);
+app.use('/api/auth/account/delete', authLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/google', authLimiter);
 app.use('/api/auth', require('./routes/auth'));
@@ -101,7 +104,10 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 5000;
 connectDB()
-  .then(() => server.listen(PORT, () => console.log(`🚀 API on http://localhost:${PORT}`)))
+  .then(() => {
+    startCleanupWorker();
+    server.listen(PORT, () => console.log(`🚀 API on http://localhost:${PORT}`));
+  })
   .catch((err) => {
     console.error('❌ DB connection failed:', err.message);
     process.exit(1);
