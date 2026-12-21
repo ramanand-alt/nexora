@@ -22,7 +22,12 @@ async function request(path, { method = 'GET', body, token, formData, signal } =
   });
 
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  if (!res.ok) {
+    const message = data.detail && data.detail !== data.error
+      ? `${data.error || 'Request failed'}: ${data.detail}`
+      : data.error || `Request failed (${res.status})`;
+    throw new Error(message);
+  }
   return data;
 }
 
@@ -36,6 +41,32 @@ export const api = {
   searchUsers: (query, token) =>
     request(`/api/auth/search?q=${encodeURIComponent(query)}`, { token }),
   me: (token) => request('/api/auth/me', { token }),
+  khaltiInitiate: (amount, token) =>
+    request('/api/wallet/khalti/initiate', { method: 'POST', body: { amount }, token }),
+  khaltiVerify: (pidx, token) =>
+    request('/api/wallet/khalti/verify', { method: 'POST', body: { pidx }, token }),
+  sendCoins: (payload, token) =>
+    request('/api/wallet/send', { method: 'POST', body: payload, token }),
+  getWalletTransactions: (token) =>
+    request('/api/wallet/transactions', { token }),
+  searchWalletUsers: (q, token) =>
+    request(`/api/wallet/search-users?q=${encodeURIComponent(q || '')}`, { token }),
+  mpinStatus: (token) => request('/api/auth/mpin/status', { token }),
+  setupMpin: (mpin, token) =>
+    request('/api/auth/mpin/setup', { method: 'POST', body: { mpin }, token }),
+  changeMpin: (currentMpin, newMpin, token) =>
+    request('/api/auth/mpin/change', {
+      method: 'POST',
+      body: { currentMpin, newMpin },
+      token,
+    }),
+  listLinkedWallets: (token) => request('/api/wallet/linked', { token }),
+  addLinkedWallet: (data, token) =>
+    request('/api/wallet/linked', { method: 'POST', body: data, token }),
+  updateLinkedWallet: (id, data, token) =>
+    request(`/api/wallet/linked/${id}`, { method: 'PATCH', body: data, token }),
+  removeLinkedWallet: (id, token) =>
+    request(`/api/wallet/linked/${id}`, { method: 'DELETE', token }),
   toggleFollow: (id, token) => request(`/api/social/follow/${id}`, { method: 'POST', token }),
   getUserById: (id, token) => request(`/api/social/user/${id}`, { token }),
   rateUser: (id, data, token) => request(`/api/social/user/${id}/rate`, { method: 'POST', body: data, token }),

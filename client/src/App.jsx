@@ -3,7 +3,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
-import { VoiceWakeProvider } from './context/VoiceWakeContext';
+// import { VoiceWakeProvider } from './context/VoiceWakeContext';
 
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
@@ -48,6 +48,8 @@ const ManageEvent = lazy(() => import('./pages/events/ManageEvent'));
 const CompanyProfile = lazy(() => import('./pages/CompanyProfile'));
 const Companies = lazy(() => import('./pages/Companies'));
 const NexonAI = lazy(() => import('./pages/NexonAI'));
+const WalletKhaltiReturn = lazy(() => import('./pages/WalletKhaltiReturn'));
+const WalletLinked = lazy(() => import('./pages/WalletLinked'));
 
 function PageLoader() {
   return (
@@ -66,6 +68,14 @@ function AppRoutes() {
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/nexon-ai" element={<NexonAI />} />
+        <Route
+          path="/wallet/khalti/return"
+          element={<ProtectedRoute><WalletKhaltiReturn /></ProtectedRoute>}
+        />
+        <Route
+          path="/wallet/linked"
+          element={<ProtectedRoute><WalletLinked /></ProtectedRoute>}
+        />
         <Route
           path="/notifications"
           element={<Navigate to="/activities?tab=notifications" replace />}
@@ -137,9 +147,9 @@ export default function App() {
     <AuthProvider>
       <SocketProvider>
         <BrowserRouter>
-          <VoiceWakeProvider>
+          {/* <VoiceWakeProvider> */}
             <AppRoutes />
-          </VoiceWakeProvider>
+          {/* </VoiceWakeProvider> */}
         </BrowserRouter>
       </SocketProvider>
     </AuthProvider>

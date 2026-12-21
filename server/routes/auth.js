@@ -6,6 +6,7 @@ const {
   changePassword, deactivateAccount, deleteAccount,
 } = require('../controllers/authController');
 const { requireAuth } = require('../middleware/auth');
+const mpinController = require('../controllers/mpinController');
 
 router.post('/request-otp', requestOTP);
 router.post('/verify-otp', verifyOTP);
@@ -18,6 +19,9 @@ router.put('/update-profile', requireAuth, updateProfile);
 router.put('/change-password', requireAuth, changePassword);
 router.post('/deactivate', requireAuth, deactivateAccount);
 router.delete('/account', requireAuth, deleteAccount);
+router.get('/mpin/status', requireAuth, mpinController.mpinStatus);
+router.post('/mpin/setup', requireAuth, mpinController.setupMpin);
+router.post('/mpin/change', requireAuth, mpinController.changeMpin);
 
 // REMOVED: router.get('/user/:id', getUserProfile);  ← was unauthenticated & leaked data
 module.exports = router;

@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { api } from '../../lib/api';
 import { applyTheme } from '../../lib/theme';
 import SettingsPageShell from './SettingsPageShell';
-import { useVoiceWake } from '../../context/VoiceWakeContext';
+// import { useVoiceWake } from '../../context/VoiceWakeContext';
 
 const themes = [
   { value: 'light', label: 'Light', icon: Sun },
@@ -14,7 +14,7 @@ const themes = [
 
 export default function DisplaySettings() {
   const { user, updateUser } = useAuth();
-  const { wakeEnabled, setWakeEnabled, supported, permission } = useVoiceWake();
+  // const { wakeEnabled, setWakeEnabled, supported, permission } = useVoiceWake();
   const token = localStorage.getItem('nexora_token');
   const [theme, setTheme] = useState(
     user?.settings?.display?.theme || localStorage.getItem('nexora_theme') || 'system'
@@ -78,12 +78,12 @@ export default function DisplaySettings() {
       </section>
       <section className="rounded-2xl border border-gray-100 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
         <h2 className="mb-3 text-base font-bold">Nexon AI Wake Word</h2>
-        <p className="mb-3 text-xs text-gray-500">
+        {/* <p className="mb-3 text-xs text-gray-500">
           Say "Hi Nexo", "Hey Nexon", or "Nexora" to open the voice assistant.
           {!supported && ' Speech recognition is not supported in this browser.'}
           {permission === 'denied' && ' Microphone permission was denied — allow it in your browser settings.'}
-        </p>
-        <button
+        </p> */}
+        {/* <button
           type="button"
           onClick={() => setWakeEnabled((enabled) => !enabled)}
           disabled={!supported}
@@ -91,7 +91,7 @@ export default function DisplaySettings() {
           aria-pressed={wakeEnabled}
         >
           <span className={`absolute top-1 h-4 w-4 rounded-full bg-white transition-transform ${wakeEnabled ? 'left-7' : 'left-1'}`} />
-        </button>
+        </button> */}
       </section>
       {message && <p className="text-sm text-green-700 dark:text-green-400" role="status">{message}</p>}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}

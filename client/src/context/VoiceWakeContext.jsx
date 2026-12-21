@@ -21,7 +21,7 @@ export function VoiceWakeProvider({ children }) {
       const saved = localStorage.getItem('nexon_wake_enabled');
       return saved === null ? true : saved === 'true';
     } catch {
-      return true;
+      return false; // Ignore storage restrictions.
     }
   });
   const [supported, setSupported] = useState(false);
