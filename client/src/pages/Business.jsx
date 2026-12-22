@@ -28,6 +28,7 @@ export default function Business() {
   const [events, setEvents] = useState([]);
   const [showEventWizard, setShowEventWizard] = useState(false);
   const [businessPosts, setBusinessPosts] = useState([]);
+  const [promotingRef, setPromotingRef] = useState(null);
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
@@ -147,6 +148,18 @@ export default function Business() {
       alert('Failed to create post');
     } finally {
       setIsSubmitting(false);
+    }
+  };
+
+  const handlePromote = async (type, refId) => {
+    setPromotingRef(`${type}:${refId}`);
+    try {
+      await api.promoteToPost(type, refId, token, dashboardData?.business?._id);
+      alert(`${type === 'job' ? 'Job' : type === 'event' ? 'Event' : 'Business'} promoted to Discover.`);
+    } catch (err) {
+      alert(err.message || 'Could not promote this item');
+    } finally {
+      setPromotingRef(null);
     }
   };
 
@@ -382,6 +395,17 @@ export default function Business() {
               <p className="text-[#00A3FF] text-[11px] sm:text-xs font-semibold mt-0.5 truncate">
                 {business.businessCategory || 'Business Account'}
               </p>
+              {isOwner && (
+                <button
+                  type="button"
+                  onClick={() => handlePromote('business', business._id)}
+                  disabled={promotingRef === `business:${business._id}`}
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[10px] font-bold text-[#0055FF] disabled:opacity-50"
+                >
+                  {promotingRef === `business:${business._id}` ? <Loader2 size={12} className="animate-spin" /> : <TrendingUp size={12} />}
+                  Promote Business
+                </button>
+              )}
 
               <div className="flex items-center gap-3 sm:gap-5 mt-2 sm:mt-3">
                 <div className="flex flex-col items-center">
@@ -751,15 +775,26 @@ export default function Business() {
                 ) : (
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     {events.map((event) => (
-                      <button
+                      <div
                         key={event._id}
-                        onClick={() => navigate(`/events/${event._id}/manage`)}
                         className="bg-white rounded-2xl p-4 border border-gray-100 text-left hover:shadow-md transition"
                       >
                         <p className="text-[10px] font-bold uppercase text-[#00A3FF]">{event.eventType}</p>
                         <h3 className="font-bold text-gray-900 mt-1">{event.title}</h3>
                         <p className="text-xs text-gray-500 mt-2">{event.status} • {event.eventStart ? new Date(event.eventStart).toLocaleDateString() : 'Date not set'}</p>
-                      </button>
+                        <div className="mt-3 flex items-center justify-between">
+                          <button type="button" onClick={() => navigate(`/events/${event._id}/manage`)} className="text-[11px] font-bold text-gray-600 hover:underline">Manage</button>
+                          <button
+                            type="button"
+                            onClick={() => handlePromote('event', event._id)}
+                            disabled={promotingRef === `event:${event._id}`}
+                            className="flex items-center gap-1 text-[11px] font-bold text-[#00A3FF] disabled:opacity-50"
+                          >
+                            {promotingRef === `event:${event._id}` ? <Loader2 size={12} className="animate-spin" /> : <TrendingUp size={12} />}
+                            Promote
+                          </button>
+                        </div>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -825,7 +860,18 @@ export default function Business() {
                           >
                             ● {job.status}
                           </span>
-                          <button className="text-[11px] font-bold text-red-500 hover:underline">Close</button>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => handlePromote('job', job._id)}
+                              disabled={promotingRef === `job:${job._id}`}
+                              className="flex items-center gap-1 text-[11px] font-bold text-[#00A3FF] disabled:opacity-50"
+                            >
+                              {promotingRef === `job:${job._id}` ? <Loader2 size={12} className="animate-spin" /> : <TrendingUp size={12} />}
+                              Promote
+                            </button>
+                            <button className="text-[11px] font-bold text-red-500 hover:underline">Close</button>
+                          </div>
                         </div>
                       </div>
                     </div>

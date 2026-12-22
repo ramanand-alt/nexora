@@ -21,12 +21,17 @@ function isSeenBy(post, viewerId) {
 function orderFeed(posts, viewerId) {
   const unseen = [];
   const seen = [];
+  const promoted = [];
 
   for (const post of posts || []) {
+    if (post?.promoted) {
+      promoted.push(post);
+      continue;
+    }
     (isSeenBy(post, viewerId) ? seen : unseen).push(post);
   }
 
-  return [...shuffle(unseen), ...shuffle(seen)];
+  return [...promoted, ...shuffle(unseen), ...shuffle(seen)];
 }
 
 function stripViewers(post) {

@@ -219,6 +219,12 @@ export const api = {
     request(`/api/social/posts/${postId}`, { method: 'DELETE', token }),
   createPost: (body, token) =>
     request('/api/social/posts', { method: 'POST', body, token }),
+  promoteToPost: (type, refId, token, businessId) =>
+    request('/api/social/promote', {
+      method: 'POST',
+      body: { type, refId, businessId },
+      token,
+    }),
   uploadPostMedia: async (file, mediaType, token) => {
     const normalizedMediaType = mediaType === 'video'
       ? 'video'

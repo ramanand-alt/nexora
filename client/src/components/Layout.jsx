@@ -23,7 +23,7 @@ const DESKTOP_TABS = [
   { icon: Briefcase, label: 'Opportunity', path: '/Opportunity' },
   { icon: User, label: 'Profile', path: '/profile' },
   { icon: BellRing, label: 'Activities', path: '/activities' },
-  { icon: Bot, label: 'Nexon AI', path: '/nexon-ai' },
+  // { icon: Bot, label: 'Nexon AI', path: '/nexon-ai' },
 ];
 
 // Mobile-only tabs (bottom bar)

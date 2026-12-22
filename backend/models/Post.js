@@ -7,6 +7,9 @@ const postSchema = new mongoose.Schema(
     mediaUrl: { type: String },
     mediaUrls: [{ type: String }],
     mediaType: { type: String, enum: ['image', 'video', 'pdf', 'none'], default: 'none' },
+    promoted: { type: Boolean, default: false },
+    promotedType: { type: String, enum: ['job', 'event', 'business', null], default: null },
+    promotedRef: { type: mongoose.Schema.Types.ObjectId, default: null },
     likes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     saves: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     comments: [{

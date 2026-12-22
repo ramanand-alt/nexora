@@ -30,6 +30,7 @@ router.get('/business/my', requireAuth, socialController.getMyBusiness);
 router.get('/business/dashboard', requireAuth, businessController.getBusinessDashboard);
 
 // ---- generic posts ----
+router.post('/promote', requireAuth, socialController.promoteToPost);
 router.post('/posts', requireAuth, socialController.createPost);
 router.get('/posts', optionalAuth, socialController.getPosts);
 router.get('/posts/:id', optionalAuth, socialController.getPostById);
