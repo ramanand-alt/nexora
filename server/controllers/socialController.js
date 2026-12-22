@@ -353,7 +353,11 @@ exports.getSuggestions = async (req, res) => {
 // ============================================================
 exports.createPost = async (req, res) => {
   try {
-    const { content, visibility, asBusiness } = req.body;
+    const { content, visibility, asBusiness } = req.body || {};
+    const contentStr = typeof content === 'string' ? content.trim() : '';
+    if (!contentStr && !req.file) {
+      return res.status(400).json({ error: 'A post needs either text or media' });
+    }
     const allowedVisibility = ['public', 'private', 'companions'];
     const finalVisibility = allowedVisibility.includes(visibility)
       ? visibility
@@ -384,7 +388,7 @@ exports.createPost = async (req, res) => {
       author: req.userId,
       business: businessId,
       authorType: businessId ? 'business' : 'user',
-      content,
+      content: contentStr,
       mediaUrl,
       mediaType,
       visibility: finalVisibility,

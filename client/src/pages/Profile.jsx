@@ -211,6 +211,7 @@ export default function Profile() {
       else next.set('tab', tab.toLowerCase());
       return next;
     }, { replace: true });
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   };
 
   if (!localUser) return null;

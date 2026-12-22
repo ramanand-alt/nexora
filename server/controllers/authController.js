@@ -661,6 +661,7 @@ exports.me = async (req, res) => {
       await user.save();
     }
     return res.status(200).json({
+      token: signAccessToken(String(user._id)),
       user: {
         id: user._id,
         name: user.name,

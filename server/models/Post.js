@@ -5,7 +5,7 @@ const postSchema = new mongoose.Schema(
     author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     business: { type: mongoose.Schema.Types.ObjectId, ref: 'Business', default: null },
     authorType: { type: String, enum: ['user', 'business'], default: 'user' },
-    content: { type: String, required: true },
+    content: { type: String, default: '' },
     viewers: {
       type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
       default: [],

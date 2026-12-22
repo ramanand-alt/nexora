@@ -29,19 +29,30 @@ export function AuthProvider({ children }) {
     }
 
     api.me(token)
-      .then(({ user }) => {
-        setUser(user);
-        localStorage.setItem(USER_KEY, JSON.stringify(user));
-        applyTheme(user.settings?.display?.theme || localStorage.getItem('nexora_theme') || 'system');
+      .then(({ user: authenticatedUser, token: freshToken }) => {
+        if (authenticatedUser) setUser(authenticatedUser);
+        if (authenticatedUser) {
+          localStorage.setItem(USER_KEY, JSON.stringify(authenticatedUser));
+          applyTheme(authenticatedUser.settings?.display?.theme || localStorage.getItem('nexora_theme') || 'system');
+        }
+        if (freshToken) {
+          localStorage.setItem(TOKEN_KEY, freshToken);
+          setToken(freshToken);
+        }
       })
-      .catch(() => {
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(USER_KEY);
-        setToken(null);
-        setUser(null);
+      .catch((err) => {
+        const status = err?.status;
+        if (status === 401 || status === 403) {
+          localStorage.removeItem(TOKEN_KEY);
+          localStorage.removeItem(USER_KEY);
+          setToken(null);
+          setUser(null);
+          return;
+        }
+        console.error('Session verification failed; keeping cached session:', err);
       })
       .finally(() => setLoading(false));
-  }, [token]);
+  }, []);
 
   const login = useCallback(async (email, password) => {
     const { token, user } = await api.login({ email, password });

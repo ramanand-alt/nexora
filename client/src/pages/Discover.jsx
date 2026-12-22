@@ -233,11 +233,14 @@ export default function Discover() {
   const handleCreatePost = async () => {
     const editorHtml = editorRef.current?.innerHTML || newPostContent || '';
     const plainText = editorRef.current?.innerText?.trim() || '';
-    if (!plainText && !file) return;
+    if (!plainText && !file) {
+      alert('Please write something or attach a photo.');
+      return;
+    }
 
     setIsPosting(true);
     const formData = new FormData();
-    formData.append('content', editorHtml);
+    formData.append('content', plainText ? editorHtml : '');
     formData.append('visibility', postVisibility);
     if (file) formData.append('media', file);
 
@@ -473,7 +476,14 @@ export default function Discover() {
 
           <div className="bg-white rounded-full p-1.5 flex justify-between items-center shadow-sm border border-gray-100">
             {['For You', 'Following', 'Trending'].map((tab) => (
-              <button key={tab} onClick={() => setActiveTab(tab)} className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-semibold transition-all ${activeTab === tab ? 'bg-[#00A3FF] text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'}`}>
+              <button
+                key={tab}
+                onClick={() => {
+                  setActiveTab(tab);
+                  window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+                }}
+                className={`flex-1 flex items-center justify-center gap-1.5 py-2 rounded-full text-xs font-semibold transition-all ${activeTab === tab ? 'bg-[#00A3FF] text-white shadow-md' : 'text-gray-500 hover:bg-gray-50'}`}
+              >
                 {tab === 'For You' && <Home size={14} />} {tab === 'Following' && <Users size={14} />} {tab === 'Trending' && <Flame size={14} />} {tab}
               </button>
             ))}

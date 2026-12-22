@@ -93,7 +93,7 @@ export default function BusinessPostComposer({ business, token, onPosted }) {
     setError('');
     try {
       const fd = new FormData();
-      fd.append('content', editorHtml);
+      fd.append('content', plainText ? editorHtml : '');
       fd.append('visibility', visibility);
       fd.append('asBusiness', 'true');
       if (business?._id) fd.append('businessId', business._id);

@@ -9,6 +9,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import UnifiedSearchResults from './components/search/UnifiedSearchResults';
 import ProfileCompletionGate from './components/ProfileCompletionGate';
+import ScrollToTop from './components/ScrollToTop';
 
 // Eager: tiny auth pages that are often the first hit
 import Welcome from './pages/Welcome';
@@ -149,6 +150,7 @@ export default function App() {
     <AuthProvider>
       <SocketProvider>
         <BrowserRouter>
+          <ScrollToTop />
           {/* <VoiceWakeProvider> */}
             <ProfileCompletionGate>
               <AppRoutes />
