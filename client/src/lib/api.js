@@ -220,8 +220,13 @@ export const api = {
   createPost: (body, token) =>
     request('/api/social/posts', { method: 'POST', body, token }),
   uploadPostMedia: async (file, mediaType, token) => {
-    const toUpload = mediaType === 'image' ? await compressImage(file) : file;
-    const uploadAuth = await api.createStoryUploadSignature(mediaType, token, 'nexora_posts');
+    const normalizedMediaType = mediaType === 'video'
+      ? 'video'
+      : mediaType === 'photo'
+        ? 'image'
+        : 'image';
+    const toUpload = normalizedMediaType === 'image' ? await compressImage(file) : file;
+    const uploadAuth = await api.createStoryUploadSignature(normalizedMediaType, token, 'nexora_posts');
     const formData = new FormData();
     formData.append('file', toUpload);
     formData.append('api_key', uploadAuth.apiKey);
@@ -229,7 +234,7 @@ export const api = {
     formData.append('folder', uploadAuth.folder);
     formData.append('signature', uploadAuth.signature);
     const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${encodeURIComponent(uploadAuth.cloudName)}/${mediaType}/upload`,
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(uploadAuth.cloudName)}/${normalizedMediaType}/upload`,
       { method: 'POST', body: formData }
     );
     const result = await response.json().catch(() => ({}));
