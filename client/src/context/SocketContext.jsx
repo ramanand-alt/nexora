@@ -16,6 +16,11 @@ export function SocketProvider({ children }) {
     const url =
       import.meta.env.VITE_API_URL?.replace(/\/api\/?$/, '') ||
       'http://localhost:5000';
+    if (/vercel\.app/i.test(url) || /vercel/i.test(import.meta.env.VITE_API_URL || '')) {
+      setSocket(null);
+      setConnected(false);
+      return undefined;
+    }
     const socket = io(url, {
       auth: { token },
       transports: ['polling', 'websocket'],

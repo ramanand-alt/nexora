@@ -225,6 +225,15 @@ export const api = {
       body: { type, refId, businessId },
       token,
     }),
+  promotePreview: (type, id, token) =>
+    request(`/api/social/promote/preview?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`, { token }),
+  promoteEstimate: (dailyBudget, durationDays, token) =>
+    request('/api/social/promote/estimate', { method: 'POST', body: { dailyBudget, durationDays }, token }),
+  initiatePromotion: (data, token) =>
+    request('/api/social/promote/initiate', { method: 'POST', body: data, token }),
+  confirmKhaltiPromotion: (pidx, token) =>
+    request('/api/social/promote/confirm-khalti', { method: 'POST', body: { pidx }, token }),
+  myPromotions: (token) => request('/api/social/promote/my', { token }),
   uploadPostMedia: async (file, mediaType, token) => {
     const normalizedMediaType = mediaType === 'video'
       ? 'video'

@@ -52,6 +52,8 @@ const Companies = lazy(() => import('./pages/Companies'));
 const NexonAI = lazy(() => import('./pages/NexonAI'));
 const WalletKhaltiReturn = lazy(() => import('./pages/WalletKhaltiReturn'));
 const WalletLinked = lazy(() => import('./pages/WalletLinked'));
+const PromotePage = lazy(() => import('./pages/PromotePage'));
+const PromoteKhaltiReturn = lazy(() => import('./pages/PromoteKhaltiReturn'));
 
 function PageLoader() {
   return (
@@ -114,6 +116,8 @@ function AppRoutes() {
           <Route path="/profile" element={<Profile />} />
           <Route path="/activities" element={<Activities />} />
           <Route path="/business" element={<Business />} />
+          <Route path="/business/promote" element={<PromotePage />} />
+          <Route path="/business/promote/khalti/return" element={<PromoteKhaltiReturn />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/business" element={<BusinessAccessSettings />} />
           <Route path="/settings/notifications" element={<NotificationSettings />} />

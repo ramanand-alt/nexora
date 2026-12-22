@@ -152,15 +152,7 @@ export default function Business() {
   };
 
   const handlePromote = async (type, refId) => {
-    setPromotingRef(`${type}:${refId}`);
-    try {
-      await api.promoteToPost(type, refId, token, dashboardData?.business?._id);
-      alert(`${type === 'job' ? 'Job' : type === 'event' ? 'Event' : 'Business'} promoted to Discover.`);
-    } catch (err) {
-      alert(err.message || 'Could not promote this item');
-    } finally {
-      setPromotingRef(null);
-    }
+    navigate(`/business/promote?type=${encodeURIComponent(type)}&id=${encodeURIComponent(refId)}`);
   };
 
   const handleStatusUpdate = async (appId, status) => {
@@ -399,10 +391,9 @@ export default function Business() {
                 <button
                   type="button"
                   onClick={() => handlePromote('business', business._id)}
-                  disabled={promotingRef === `business:${business._id}`}
-                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[10px] font-bold text-[#0055FF] disabled:opacity-50"
+                  className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[10px] font-bold text-[#0055FF]"
                 >
-                  {promotingRef === `business:${business._id}` ? <Loader2 size={12} className="animate-spin" /> : <TrendingUp size={12} />}
+                  <TrendingUp size={12} />
                   Promote Business
                 </button>
               )}
