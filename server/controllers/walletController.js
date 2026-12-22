@@ -18,7 +18,7 @@ exports.initiateKhalti = async (req, res) => {
     if (!KHALTI_SECRET || /^(?:your_|change_|replace_|<)/i.test(KHALTI_SECRET)) {
       return res.status(500).json({
         error: 'Payment Service Temporarily Unavailable',
-        detail: 'We are currently unable to process your payment. Please try again later.',
+        detail: 'We are currently working on this to make it available soon...',
       });
     }
 
