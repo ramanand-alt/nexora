@@ -180,8 +180,13 @@ export const api = {
       token,
     }),
   uploadStoryMedia: async (file, mediaType, token, visibility = 'public') => {
-    const uploadAuth = await api.createStoryUploadSignature(mediaType, token);
-    const toUpload = mediaType === 'image' ? await compressImage(file) : file;
+    const normalizedMediaType = mediaType === 'video'
+      ? 'video'
+      : mediaType === 'photo'
+        ? 'image'
+        : 'image';
+    const uploadAuth = await api.createStoryUploadSignature(normalizedMediaType, token);
+    const toUpload = normalizedMediaType === 'image' ? await compressImage(file) : file;
     const formData = new FormData();
     formData.append('file', toUpload);
     formData.append('api_key', uploadAuth.apiKey);
@@ -190,7 +195,7 @@ export const api = {
     formData.append('signature', uploadAuth.signature);
 
     const response = await fetch(
-      `https://api.cloudinary.com/v1_1/${encodeURIComponent(uploadAuth.cloudName)}/${mediaType}/upload`,
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(uploadAuth.cloudName)}/${normalizedMediaType}/upload`,
       { method: 'POST', body: formData }
     );
     const result = await response.json().catch(() => ({}));
@@ -203,7 +208,7 @@ export const api = {
 
     return request('/api/social/stories', {
       method: 'POST',
-      body: { mediaUrl: result.secure_url, mediaType, visibility },
+      body: { mediaUrl: result.secure_url, mediaType: normalizedMediaType, visibility },
       token,
     });
   },
