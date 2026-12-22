@@ -12,6 +12,7 @@ const postSchema = new mongoose.Schema(
       select: false,
     },
     mediaUrl: { type: String },
+    mediaUrls: [{ type: String }],
     mediaType: { type: String, enum: ['image', 'video', 'pdf', 'none'], default: 'none' },
 
     // ✅ NEW FIELD

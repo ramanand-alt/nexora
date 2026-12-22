@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Image as ImageIcon, X, Loader2, Send,
   Bold, Italic, Underline, List, ListOrdered,
@@ -9,8 +9,8 @@ import { api } from '../../lib/api';
 export default function BusinessPostComposer({ business, token, onPosted }) {
   const [expanded, setExpanded] = useState(false);
   const [visibility, setVisibility] = useState('public');
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState('');
+  const [files, setFiles] = useState([]);
+  const [previews, setPreviews] = useState([]);
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState('');
   const [editorText, setEditorText] = useState('');
@@ -37,28 +37,39 @@ export default function BusinessPostComposer({ business, token, onPosted }) {
     if (editorRef.current) editorRef.current.innerHTML = '';
   };
 
-  const onFile = (e) => {
-    const f = e.target.files?.[0];
+  useEffect(() => {
+    const urls = files.map((file) => URL.createObjectURL(file));
+    setPreviews(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [files]);
+
+  const onFiles = (e) => {
+    const selected = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!f) return;
-    if (!f.type.startsWith('image/')) {
-      setError('Please select an image');
+    if (selected.length === 0) return;
+    const imagesOnly = selected.filter((file) => file.type.startsWith('image/'));
+    if (imagesOnly.length !== selected.length) {
+      setError('Only image files are allowed');
       return;
     }
-    if (f.size > 20 * 1024 * 1024) {
-      setError('Image must be under 20 MB');
+    if (imagesOnly.some((file) => file.size > 20 * 1024 * 1024)) {
+      setError('Each image must be under 20 MB');
       return;
     }
     setError('');
-    if (preview) URL.revokeObjectURL(preview);
-    setFile(f);
-    setPreview(URL.createObjectURL(f));
+    const next = [...files, ...imagesOnly].slice(0, 5);
+    if (next.length < files.length + imagesOnly.length) {
+      setError('Maximum 5 images per post');
+    }
+    setFiles(next);
   };
 
   const clearFile = () => {
-    setFile(null);
-    if (preview) URL.revokeObjectURL(preview);
-    setPreview('');
+    setFiles([]);
+  };
+
+  const removeFile = (index) => {
+    setFiles((previous) => previous.filter((_, i) => i !== index));
   };
 
   const formatText = (command, value = null) => {
@@ -85,8 +96,8 @@ export default function BusinessPostComposer({ business, token, onPosted }) {
   const submit = async () => {
     const editorHtml = editorRef.current?.innerHTML || '';
     const plainText = editorRef.current?.innerText?.trim() || '';
-    if (!plainText && !file) {
-      setError('Write something or attach an image');
+    if (!plainText && files.length === 0) {
+      setError('Write something or attach at least one image');
       return;
     }
     setPosting(true);
@@ -97,7 +108,7 @@ export default function BusinessPostComposer({ business, token, onPosted }) {
       fd.append('visibility', visibility);
       fd.append('asBusiness', 'true');
       if (business?._id) fd.append('businessId', business._id);
-      if (file) fd.append('media', file);
+      files.forEach((file) => fd.append('media', file));
 
       const post = await api.createPost(fd, token);
 
@@ -125,7 +136,7 @@ export default function BusinessPostComposer({ business, token, onPosted }) {
     { icon: Quote, command: 'formatBlock', value: 'BLOCKQUOTE', label: 'Quote' },
   ];
 
-  const hasContent = editorText.trim().length > 0 || Boolean(file);
+  const hasContent = editorText.trim().length > 0 || files.length > 0;
 
   if (!expanded) {
     return (
@@ -234,18 +245,21 @@ export default function BusinessPostComposer({ business, token, onPosted }) {
       />
 
       {/* Image preview */}
-      {preview && (
-        <div className="relative mt-3 rounded-xl overflow-hidden border border-gray-200 bg-gray-50">
-          <button
-            type="button"
-            onClick={clearFile}
-            aria-label="Remove image"
-            className="absolute top-2 right-2 z-10 w-8 h-8 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-red-500 transition"
-          >
-            <X size={14} />
-          </button>
-          <img src={preview} alt="preview" className="w-full max-h-72 object-contain" />
-          <div className="px-3 py-2 text-xs text-gray-500 truncate">{file?.name}</div>
+      {files.length > 0 && (
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {previews.map((url, index) => (
+            <div key={index} className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50 aspect-square">
+              <img src={url} alt={`attachment ${index + 1}`} className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={() => removeFile(index)}
+                aria-label="Remove image"
+                className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-red-500"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
@@ -259,14 +273,15 @@ export default function BusinessPostComposer({ business, token, onPosted }) {
             onClick={() => fileRef.current?.click()}
             className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-gray-600 bg-gray-50 hover:bg-gray-100 transition"
           >
-            <ImageIcon size={14} /> Photo
+            <ImageIcon size={14} /> Photo{files.length > 0 ? ` (${files.length}/5)` : ''}
           </button>
           <input
             ref={fileRef}
             type="file"
             accept="image/*"
+            multiple
             className="hidden"
-            onChange={onFile}
+            onChange={onFiles}
           />
 
           <select

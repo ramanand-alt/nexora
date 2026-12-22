@@ -355,8 +355,12 @@ exports.createPost = async (req, res) => {
   try {
     const { content, visibility, asBusiness } = req.body || {};
     const contentStr = typeof content === 'string' ? content.trim() : '';
-    if (!contentStr && !req.file) {
-      return res.status(400).json({ error: 'A post needs either text or media' });
+    const files = Array.isArray(req.files) ? req.files : [];
+    if (!contentStr && files.length === 0) {
+      return res.status(400).json({ error: 'A post needs either text or at least one image' });
+    }
+    if (files.length > 5) {
+      return res.status(400).json({ error: 'Maximum 5 images per post' });
     }
     const allowedVisibility = ['public', 'private', 'companions'];
     const finalVisibility = allowedVisibility.includes(visibility)
@@ -373,12 +377,11 @@ exports.createPost = async (req, res) => {
       businessId = access.business._id;
     }
 
-    let mediaUrl = '';
+    const mediaUrls = [];
     let mediaType = 'none';
-
-    if (req.file) {
-      const result = await uploadBufferToCloudinary(req.file.buffer, 'nexora_posts');
-      mediaUrl = result.secure_url;
+    for (const file of files) {
+      const result = await uploadBufferToCloudinary(file.buffer, 'nexora_posts');
+      mediaUrls.push(result.secure_url);
       if (result.resource_type === 'image') mediaType = 'image';
       else if (result.resource_type === 'video') mediaType = 'video';
       else mediaType = 'pdf';
@@ -389,7 +392,8 @@ exports.createPost = async (req, res) => {
       business: businessId,
       authorType: businessId ? 'business' : 'user',
       content: contentStr,
-      mediaUrl,
+      mediaUrl: mediaUrls[0] || '',
+      mediaUrls,
       mediaType,
       visibility: finalVisibility,
     });
@@ -1910,13 +1914,15 @@ exports.deletePost = async (req, res) => {
     }
 
     // Try to clean up Cloudinary media (best-effort, don't fail the request)
-    if (post.mediaUrl) {
+    const mediaUrls = Array.isArray(post.mediaUrls) && post.mediaUrls.length
+      ? post.mediaUrls
+      : (post.mediaUrl ? [post.mediaUrl] : []);
+    for (const mediaUrl of mediaUrls) {
       try {
-        const parts = post.mediaUrl.split('/');
+        const parts = mediaUrl.split('/');
         const filename = parts[parts.length - 1];
         const publicId = filename.split('.')[0];
-        const folder = post.mediaType === 'video' ? 'nexora_posts' : 'nexora_posts';
-        await cloudinary.uploader.destroy(`${folder}/${publicId}`, {
+        await cloudinary.uploader.destroy(`nexora_posts/${publicId}`, {
           resource_type: post.mediaType === 'video' ? 'video' : 'image',
         });
       } catch (e) {

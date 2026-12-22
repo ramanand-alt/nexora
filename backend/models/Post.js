@@ -5,6 +5,7 @@ const postSchema = new mongoose.Schema(
     author: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     content: { type: String, default: '' },
     mediaUrl: { type: String },
+    mediaUrls: [{ type: String }],
     mediaType: { type: String, enum: ['image', 'video', 'pdf', 'none'], default: 'none' },
     likes: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     saves: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],

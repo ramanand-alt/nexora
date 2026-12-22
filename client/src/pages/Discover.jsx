@@ -62,8 +62,8 @@ export default function Discover() {
   const [stories, setStories] = useState([]);
 
   const [newPostContent, setNewPostContent] = useState('');
-  const [file, setFile] = useState(null);
-  const [mediaPreview, setMediaPreview] = useState(null);
+  const [files, setFiles] = useState([]);
+  const [mediaPreviews, setMediaPreviews] = useState([]);
   const [showPostEditor, setShowPostEditor] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
   const [isFetchingPosts, setIsFetchingPosts] = useState(false);
@@ -154,11 +154,10 @@ export default function Discover() {
   };
 
   useEffect(() => {
-    if (!file) { setMediaPreview(null); return; }
-    const previewUrl = URL.createObjectURL(file);
-    setMediaPreview(previewUrl);
-    return () => URL.revokeObjectURL(previewUrl);
-  }, [file]);
+    const urls = files.map((file) => URL.createObjectURL(file));
+    setMediaPreviews(urls);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [files]);
 
   const handleStoryFileChange = (e) => {
     const selected = e.target.files?.[0];
@@ -200,14 +199,23 @@ export default function Discover() {
   };
 
   const handlePostImageChange = (event) => {
-    const selectedFile = event.target.files?.[0];
+    const selected = Array.from(event.target.files || []);
     event.target.value = '';
-    if (!selectedFile) return;
-    if (!selectedFile.type.startsWith('image/')) {
-      alert('Please select an image only.');
-      return;
+    if (selected.length === 0) return;
+    const imagesOnly = selected.filter((file) => file.type.startsWith('image/'));
+    if (imagesOnly.length !== selected.length) {
+      alert('Only image files are allowed.');
     }
-    setFile(selectedFile);
+    if (imagesOnly.length === 0) return;
+    const next = [...files, ...imagesOnly].slice(0, 5);
+    if (next.length < files.length + imagesOnly.length) {
+      alert('You can attach up to 5 images per post.');
+    }
+    setFiles(next);
+  };
+
+  const removeFile = (index) => {
+    setFiles((previous) => previous.filter((_, i) => i !== index));
   };
 
   const formatText = (command, value = null) => {
@@ -233,8 +241,8 @@ export default function Discover() {
   const handleCreatePost = async () => {
     const editorHtml = editorRef.current?.innerHTML || newPostContent || '';
     const plainText = editorRef.current?.innerText?.trim() || '';
-    if (!plainText && !file) {
-      alert('Please write something or attach a photo.');
+    if (!plainText && files.length === 0) {
+      alert('Please write something or attach at least one photo.');
       return;
     }
 
@@ -242,7 +250,7 @@ export default function Discover() {
     const formData = new FormData();
     formData.append('content', plainText ? editorHtml : '');
     formData.append('visibility', postVisibility);
-    if (file) formData.append('media', file);
+    files.forEach((file) => formData.append('media', file));
 
     try {
       const createdPost = await api.createPost(formData, token);
@@ -250,7 +258,7 @@ export default function Discover() {
         setPosts(prevPosts => [createdPost, ...prevPosts]);
       }
       setNewPostContent('');
-      setFile(null);
+      setFiles([]);
       setPostVisibility('public');
       setShowPostEditor(false);
       if (editorRef.current) editorRef.current.innerHTML = '';
@@ -537,7 +545,7 @@ export default function Discover() {
                       <button
                         type="button"
                         onClick={handleCreatePost}
-                        disabled={isPosting || (!(editorRef.current?.innerText || '').trim() && !file)}
+                        disabled={isPosting || (!(editorRef.current?.innerText || '').trim() && files.length === 0)}
                         className="bg-[#00A3FF] hover:bg-blue-600 disabled:opacity-50 text-white px-4 py-2 rounded-full text-xs font-bold flex items-center gap-1.5 transition shadow-sm"
                       >
                         {isPosting ? 'Publishing...' : <><Send size={14} /> Post</>}
@@ -561,8 +569,8 @@ export default function Discover() {
                     </select>
                   </div>
                   <label className="cursor-pointer flex items-center gap-1.5 text-blue-500 hover:bg-blue-50 px-3 py-2 rounded-full text-xs font-bold transition">
-                    <ImageIcon size={16} /> Photo
-                    <input type="file" className="hidden" accept="image/*" onChange={handlePostImageChange} />
+                    <ImageIcon size={16} /> Photo{files.length > 0 ? ` (${files.length}/5)` : ''}
+                    <input type="file" className="hidden" accept="image/*" multiple onChange={handlePostImageChange} />
                   </label>
                 </div>
                 <div className="px-3 py-2 border-y border-gray-100 bg-gray-50 flex flex-wrap items-center gap-1">
@@ -574,11 +582,24 @@ export default function Discover() {
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto p-4">
                   <div ref={editorRef} contentEditable suppressContentEditableWarning role="textbox" aria-label="Write your post" aria-multiline="true" onInput={(event) => setNewPostContent(event.currentTarget.innerHTML)} data-placeholder="Share your ideas, insights, and professional experiences..." className="post-editor min-h-[190px] outline-none text-sm text-gray-800 leading-relaxed break-words" />
-                  {file && mediaPreview && (
-                    <div className="relative mt-4 border border-gray-200 rounded-xl overflow-hidden bg-gray-50">
-                      <button type="button" onClick={() => setFile(null)} aria-label="Remove photo" className="absolute top-2 right-2 z-10 bg-black/70 text-white p-2 rounded-full hover:bg-red-500 transition"><X size={16} /></button>
-                      <img src={mediaPreview} alt="Selected post attachment preview" className="w-full max-h-[380px] object-contain" />
-                      <div className="px-3 py-2 text-xs text-gray-500 truncate">{file.name}</div>
+                  {files.length > 0 && (
+                    <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {mediaPreviews.map((url, index) => (
+                        <div key={index} className="relative border border-gray-200 rounded-xl overflow-hidden bg-gray-50 aspect-square">
+                          <img src={url} alt={`attachment ${index + 1}`} className="w-full h-full object-cover" />
+                          <button
+                            type="button"
+                            onClick={() => removeFile(index)}
+                            aria-label="Remove image"
+                            className="absolute top-1.5 right-1.5 w-7 h-7 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-red-500 transition"
+                          >
+                            <X size={14} />
+                          </button>
+                          {index === 0 && (
+                            <span className="absolute bottom-1.5 left-1.5 text-[10px] font-bold text-white bg-black/60 px-1.5 py-0.5 rounded">Cover</span>
+                          )}
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>

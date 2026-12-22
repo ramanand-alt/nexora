@@ -290,6 +290,14 @@ export default function PostCard({
   const contentWords = getRichTextPlainText(content).trim().split(/\s+/).filter(Boolean);
   const hasMoreContent = contentWords.length > 25;
   const contentIsClamped = !showFullContent && !contentExpanded && hasMoreContent;
+  const mediaList = Array.isArray(post.mediaUrls) && post.mediaUrls.length > 0
+    ? post.mediaUrls
+    : post.mediaUrl
+      ? [post.mediaUrl]
+      : [];
+  const isImagePost = post.mediaType === 'image' || (
+    post.mediaType === 'none' && mediaList.length > 0
+  );
   const openPost = () => {
     // Reading a post remains available to guests.
     if (onMediaClick) onMediaClick();
@@ -445,20 +453,48 @@ export default function PostCard({
       )}
 
       {/* MEDIA */}
-      {post.mediaUrl && post.mediaType === 'image' && (
-        <div className="w-full max-h-96 overflow-hidden bg-gray-100">
-          <button type="button" onClick={openPost} className="w-full">
-            <img
-              src={post.mediaUrl}
-              alt="Post media"
-              className="w-full h-full max-h-96 object-cover"
-            />
-          </button>
+      {mediaList.length > 0 && isImagePost && (
+        <div className="w-full bg-gray-100">
+          {mediaList.length === 1 ? (
+            <button type="button" onClick={openPost} className="w-full">
+              <img
+                src={mediaList[0]}
+                alt="Post media"
+                className="w-full max-h-96 object-cover"
+              />
+            </button>
+          ) : (
+            <div
+              className={`grid gap-0.5 ${
+                mediaList.length === 2
+                  ? 'grid-cols-2'
+                  : mediaList.length === 4
+                    ? 'grid-cols-2'
+                    : 'grid-cols-3'
+              }`}
+            >
+              {mediaList.slice(0, 5).map((url, index) => (
+                <button
+                  key={url}
+                  type="button"
+                  onClick={openPost}
+                  className="relative aspect-square overflow-hidden"
+                >
+                  <img src={url} alt={`Post media ${index + 1}`} className="w-full h-full object-cover" />
+                  {index === 4 && mediaList.length > 5 && (
+                    <span className="absolute inset-0 bg-black/50 text-white text-lg font-bold flex items-center justify-center">
+                      +{mediaList.length - 5}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      {post.mediaUrl && post.mediaType === 'video' && (
+      {mediaList.length > 0 && post.mediaType === 'video' && (
         <div className="relative w-full max-h-96 overflow-hidden bg-black">
-          <video src={post.mediaUrl} controls className="w-full h-full max-h-96" />
+          <video src={mediaList[0]} controls className="w-full h-full max-h-96" />
           <button
             type="button"
             onClick={openPost}
