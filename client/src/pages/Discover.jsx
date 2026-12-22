@@ -12,6 +12,7 @@ import { api } from '../lib/api';
 import PostCard from '../components/PostCard';
 import PostComments from '../components/PostComments';
 import StoryViewer from '../components/messages/StoryViewer';
+import StoryGallerySheet from '../components/stories/StoryGallerySheet';
 import RichTextContent from '../components/RichTextContent';
 import { getRichTextPlainText } from '../lib/richText';
 import { profileUrl } from '../lib/profileUrl';
@@ -48,6 +49,7 @@ export default function Discover() {
   const navigate = useNavigate();
   const commentInputRef = useRef(null);
   const editorRef = useRef(null);
+  const storyFileInputRef = useRef(null);
 
   const [activeTab, setActiveTab] = useState('For You');
 
@@ -83,6 +85,7 @@ export default function Discover() {
   const [storyPreview, setStoryPreview] = useState(null);
   const [storyFileType, setStoryFileType] = useState(null);
   const [storyVisibility, setStoryVisibility] = useState('public');
+  const [storyGalleryItems, setStoryGalleryItems] = useState([]);
   const [uploadingStory, setUploadingStory] = useState(false);
   const [storyAuthorId, setStoryAuthorId] = useState(null);
 
@@ -198,6 +201,32 @@ export default function Discover() {
     setStoryFileType(null);
     setStoryVisibility('public');
     setShowStoryModal(false);
+  };
+
+  const openStoryPicker = () => {
+    if (isGuest) {
+      navigate('/login', { state: { from: '/discover' } });
+      return;
+    }
+    storyFileInputRef.current?.click();
+  };
+
+  const handleStoryFiles = (event) => {
+    const selected = Array.from(event?.target?.files || []);
+    if (event?.target) event.target.value = '';
+    if (selected.length === 0) return;
+    const items = selected
+      .filter((file) => file.type.startsWith('image/') || file.type.startsWith('video/'))
+      .map((file) => ({
+        file,
+        url: URL.createObjectURL(file),
+        type: file.type.startsWith('video/') ? 'video' : 'photo',
+      }));
+    if (items.length === 0) {
+      alert('Please select image or video files.');
+      return;
+    }
+    setStoryGalleryItems(items);
   };
 
   const handlePostImageChange = (event) => {
@@ -505,13 +534,21 @@ export default function Discover() {
 
         {/* STORIES */}
         <motion.div initial="hidden" animate="visible" variants={staggerContainer} className="flex gap-3 overflow-x-auto hide-scrollbar mb-6 pb-2">
-          <motion.div variants={fadeInUp} onClick={() => isGuest ? navigate('/login', { state: { from: '/discover' } }) : setShowStoryModal(true)} className="flex flex-col items-center min-w-[80px] cursor-pointer">
+          <motion.div variants={fadeInUp} onClick={openStoryPicker} className="flex flex-col items-center min-w-[80px] cursor-pointer">
             <div className="relative w-20 h-24 rounded-2xl overflow-hidden border-2 border-white bg-[#031A4A] shadow-sm flex items-center justify-center">
               <img src={userAvatar} className="absolute inset-0 w-full h-full object-cover opacity-50" alt="Your avatar" />
               <Plus size={24} className="text-white relative z-10" />
             </div>
             <span className="text-[10px] font-bold text-gray-700 mt-1.5">Create Story</span>
           </motion.div>
+          <input
+            ref={storyFileInputRef}
+            type="file"
+            accept="image/*,video/*"
+            multiple
+            className="hidden"
+            onChange={handleStoryFiles}
+          />
 
           {storyGroups.map((group) => (
             <motion.div variants={fadeInUp} key={group.authorId} onClick={() => setStoryAuthorId(group.authorId)} className="flex flex-col items-center min-w-[80px] cursor-pointer">
@@ -667,6 +704,8 @@ export default function Discover() {
           key={storyAuthorId}
           userId={storyAuthorId}
           token={token}
+          allStories={stories}
+          onSwitchAuthor={(nextUserId) => setStoryAuthorId(nextUserId)}
           onClose={() => {
             setStoryAuthorId(null);
             api.getStories(token).then(setStories).catch(console.error);
@@ -759,6 +798,24 @@ export default function Discover() {
       <style>{`.post-editor:empty::before { content: attr(data-placeholder); color: #9CA3AF; pointer-events: none; } .post-editor h2, .post-rich-content h2 { font-size: 1.25rem; font-weight: 700; margin: 0.5rem 0; } .post-editor ul, .post-rich-content ul { list-style: disc; padding-left: 1.5rem; } .post-editor ol, .post-rich-content ol { list-style: decimal; padding-left: 1.5rem; } .post-editor blockquote, .post-rich-content blockquote { border-left: 4px solid #60A5FA; padding-left: 0.75rem; margin: 0.5rem 0; color: #4B5563; } .post-rich-content a { color: #0284C7; text-decoration: underline; }`}</style>
 
       {/* STORY UPLOAD MODAL — with image/video preview */}
+      {storyGalleryItems.length > 0 && (
+        <StoryGallerySheet
+          items={storyGalleryItems}
+          onClose={() => {
+            storyGalleryItems.forEach((item) => URL.revokeObjectURL(item.url));
+            setStoryGalleryItems([]);
+          }}
+          onNext={(item) => {
+            if (storyPreview) URL.revokeObjectURL(storyPreview);
+            setStoryFile(item.file);
+            setStoryFileType(item.type === 'video' ? 'video' : 'image');
+            setStoryPreview(item.url);
+            setStoryGalleryItems([]);
+            setShowStoryModal(true);
+          }}
+        />
+      )}
+
       {showStoryModal && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-sm shadow-2xl">

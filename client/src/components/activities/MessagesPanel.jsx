@@ -134,6 +134,8 @@ export default function MessagesPanel() {
           key={storyAuthorId}
           userId={storyAuthorId}
           token={token}
+          allStories={stories}
+          onSwitchAuthor={(nextUserId) => setStoryAuthorId(nextUserId)}
           onClose={() => {
             setStoryAuthorId(null);
             api.getStories(token).then((list) => setStories(list || [])).catch(console.error);
