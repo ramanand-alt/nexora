@@ -103,14 +103,17 @@ export default function BusinessPostComposer({ business, token, onPosted }) {
     setPosting(true);
     setError('');
     try {
-      const fd = new FormData();
-      fd.append('content', plainText ? editorHtml : '');
-      fd.append('visibility', visibility);
-      fd.append('asBusiness', 'true');
-      if (business?._id) fd.append('businessId', business._id);
-      files.forEach((file) => fd.append('media', file));
-
-      const post = await api.createPost(fd, token);
+      const mediaUrls = [];
+      for (const file of files) {
+        mediaUrls.push(await api.uploadPostMedia(file, 'image', token));
+      }
+      const post = await api.createPost({
+        content: plainText ? editorHtml : '',
+        visibility,
+        asBusiness: 'true',
+        businessId: business?._id,
+        mediaUrls,
+      }, token);
 
       // Clear editor
       if (editorRef.current) editorRef.current.innerHTML = '';

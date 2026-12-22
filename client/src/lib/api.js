@@ -1,3 +1,5 @@
+import { compressImage } from './imageCompress';
+
 const BASE = (import.meta.env.VITE_API_URL || 'http://localhost:5000')
   .replace(/\/+$/, '')
   .replace(/\/api$/i, '');
@@ -171,16 +173,17 @@ export const api = {
   getNetwork: (token) => request('/api/social/network', { token }),
   updateProfile: (data, token) => request('/api/auth/update-profile', { method: 'PUT', body: data, token }),
 
-  createStoryUploadSignature: (mediaType, token) =>
+  createStoryUploadSignature: (mediaType, token, folder = 'nexora_stories') =>
     request('/api/social/stories/upload-signature', {
       method: 'POST',
-      body: { mediaType },
+      body: { mediaType, folder },
       token,
     }),
-  uploadStoryMedia: async (file, mediaType, token) => {
+  uploadStoryMedia: async (file, mediaType, token, visibility = 'public') => {
     const uploadAuth = await api.createStoryUploadSignature(mediaType, token);
+    const toUpload = mediaType === 'image' ? await compressImage(file) : file;
     const formData = new FormData();
-    formData.append('file', file);
+    formData.append('file', toUpload);
     formData.append('api_key', uploadAuth.apiKey);
     formData.append('timestamp', String(uploadAuth.timestamp));
     formData.append('folder', uploadAuth.folder);
@@ -200,7 +203,7 @@ export const api = {
 
     return request('/api/social/stories', {
       method: 'POST',
-      body: { mediaUrl: result.secure_url, mediaType },
+      body: { mediaUrl: result.secure_url, mediaType, visibility },
       token,
     });
   },
@@ -209,8 +212,26 @@ export const api = {
     request(`/api/social/posts/${postId}`, { method: 'PATCH', body, token }),
   deletePost: (postId, token) =>
     request(`/api/social/posts/${postId}`, { method: 'DELETE', token }),
-  createPost: (formData, token) =>
-    request('/api/social/posts', { method: 'POST', formData, token }),
+  createPost: (body, token) =>
+    request('/api/social/posts', { method: 'POST', body, token }),
+  uploadPostMedia: async (file, mediaType, token) => {
+    const toUpload = mediaType === 'image' ? await compressImage(file) : file;
+    const uploadAuth = await api.createStoryUploadSignature(mediaType, token, 'nexora_posts');
+    const formData = new FormData();
+    formData.append('file', toUpload);
+    formData.append('api_key', uploadAuth.apiKey);
+    formData.append('timestamp', String(uploadAuth.timestamp));
+    formData.append('folder', uploadAuth.folder);
+    formData.append('signature', uploadAuth.signature);
+    const response = await fetch(
+      `https://api.cloudinary.com/v1_1/${encodeURIComponent(uploadAuth.cloudName)}/${mediaType}/upload`,
+      { method: 'POST', body: formData }
+    );
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error?.message || `Cloudinary upload failed (${response.status})`);
+    if (!result.secure_url) throw new Error('Cloudinary did not return a URL');
+    return result.secure_url;
+  },
   uploadBusinessDoc: (file, token) => {
     const formData = new FormData();
     formData.append('file', file);
@@ -232,6 +253,8 @@ export const api = {
   // Stories
   markStorySeen: (storyId, token) =>
     request(`/api/social/stories/${storyId}/seen`, { method: 'PUT', token }),
+  getStoryViewers: (storyId, token) =>
+    request(`/api/social/stories/${storyId}/viewers`, { token }),
 
   unifiedSearch: (q, token) =>
     request(`/api/social/search?q=${encodeURIComponent(q || '')}`, { token }),

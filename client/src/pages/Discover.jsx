@@ -82,6 +82,7 @@ export default function Discover() {
   const [storyFile, setStoryFile] = useState(null);
   const [storyPreview, setStoryPreview] = useState(null);
   const [storyFileType, setStoryFileType] = useState(null);
+  const [storyVisibility, setStoryVisibility] = useState('public');
   const [uploadingStory, setUploadingStory] = useState(false);
   const [storyAuthorId, setStoryAuthorId] = useState(null);
 
@@ -195,6 +196,7 @@ export default function Discover() {
     setStoryFile(null);
     setStoryPreview(null);
     setStoryFileType(null);
+    setStoryVisibility('public');
     setShowStoryModal(false);
   };
 
@@ -247,13 +249,16 @@ export default function Discover() {
     }
 
     setIsPosting(true);
-    const formData = new FormData();
-    formData.append('content', plainText ? editorHtml : '');
-    formData.append('visibility', postVisibility);
-    files.forEach((file) => formData.append('media', file));
-
     try {
-      const createdPost = await api.createPost(formData, token);
+      const mediaUrls = [];
+      for (const file of files) {
+        mediaUrls.push(await api.uploadPostMedia(file, 'image', token));
+      }
+      const createdPost = await api.createPost({
+        content: plainText ? editorHtml : '',
+        visibility: postVisibility,
+        mediaUrls,
+      }, token);
       if (isVisibleInDiscover(createdPost)) {
         setPosts(prevPosts => [createdPost, ...prevPosts]);
       }
@@ -287,7 +292,7 @@ export default function Discover() {
     }
     setUploadingStory(true);
     try {
-      const newStory = await api.uploadStoryMedia(storyFile, storyFileType, token);
+      const newStory = await api.uploadStoryMedia(storyFile, storyFileType, token, storyVisibility);
       const enriched = {
         ...newStory,
         author: newStory.author && typeof newStory.author === 'object'
@@ -795,6 +800,18 @@ export default function Discover() {
 
                   <div className="text-xs text-gray-500 truncate">
                     <span className="font-bold text-gray-700">Selected:</span> {storyFile.name}
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-[10px] font-bold uppercase tracking-wide text-gray-500">Story privacy</label>
+                    <select
+                      value={storyVisibility}
+                      onChange={(event) => setStoryVisibility(event.target.value)}
+                      className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-semibold text-gray-700 outline-none focus:ring-2 focus:ring-[#00A3FF]"
+                    >
+                      <option value="public">Public</option>
+                      <option value="friends">Close Friends</option>
+                    </select>
                   </div>
 
                   <label className="cursor-pointer flex items-center justify-center gap-2 text-sm font-bold text-[#00A3FF] bg-blue-50 hover:bg-blue-100 px-4 py-2 rounded-xl transition">

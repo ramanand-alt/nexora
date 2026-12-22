@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Eye, Loader2 } from 'lucide-react';
 import { api } from '../../lib/api';
+import { useAuth } from '../../context/AuthContext';
 
 const STORY_DURATION = 5000;
 
 export default function StoryViewer({ userId, token, onClose }) {
+  const { user } = useAuth();
   const [stories, setStories] = useState([]);
   const [index, setIndex] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -13,6 +15,9 @@ export default function StoryViewer({ userId, token, onClose }) {
   const timerRef = useRef(null);
   const startRef = useRef(0);
   const onCloseRef = useRef(onClose);
+  const [viewersOpen, setViewersOpen] = useState(false);
+  const [viewers, setViewers] = useState([]);
+  const [viewersLoading, setViewersLoading] = useState(false);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -86,6 +91,23 @@ export default function StoryViewer({ userId, token, onClose }) {
   };
 
   const current = stories[index];
+  const isOwner = Boolean(current?.author?._id && (
+    String(current.author._id) === String(user?.id || user?._id)
+  ));
+
+  const openViewers = async () => {
+    if (!current) return;
+    setViewersOpen(true);
+    setViewersLoading(true);
+    try {
+      setViewers(await api.getStoryViewers(current._id, token));
+    } catch (error) {
+      console.error('Failed to load story viewers:', error);
+      setViewers([]);
+    } finally {
+      setViewersLoading(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 bg-black/95 z-[400] flex flex-col">
@@ -181,7 +203,44 @@ export default function StoryViewer({ userId, token, onClose }) {
             </button>
           </div>
         )}
+        {isOwner && current && (
+          <button
+            type="button"
+            onClick={openViewers}
+            className="absolute bottom-4 left-1/2 z-30 -translate-x-1/2 flex items-center gap-2 rounded-full bg-black/60 px-4 py-2 text-xs font-bold text-white"
+          >
+            <Eye size={15} /> Viewers
+          </button>
+        )}
       </div>
+
+      {viewersOpen && (
+        <div className="absolute inset-0 z-[500] flex items-end justify-center bg-black/60 sm:items-center" onClick={() => setViewersOpen(false)}>
+          <div className="max-h-[70vh] w-full max-w-sm overflow-y-auto rounded-t-2xl bg-white p-4 sm:rounded-2xl" onClick={(event) => event.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-gray-900">Viewed by</h3>
+              <button type="button" onClick={() => setViewersOpen(false)} className="rounded-full p-1.5 hover:bg-gray-100">
+                <X size={18} />
+              </button>
+            </div>
+            {viewersLoading ? (
+              <div className="flex justify-center py-8"><Loader2 className="animate-spin text-gray-400" /></div>
+            ) : viewers.length === 0 ? (
+              <p className="py-8 text-center text-xs text-gray-400">No views yet</p>
+            ) : (
+              viewers.map((viewer) => (
+                <div key={viewer._id} className="flex items-center gap-3 rounded-xl p-2">
+                  <img src={viewer.profileImageUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${encodeURIComponent(viewer.name)}`} alt="" className="h-10 w-10 rounded-full border border-gray-200" />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-gray-900">{viewer.name}</p>
+                    <p className="truncate text-[10px] text-gray-500">{viewer.occupation || 'Member'}</p>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
