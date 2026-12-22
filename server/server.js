@@ -26,10 +26,13 @@ const app = express();
 const server = http.createServer(app);
 
 // FIX: multi-origin CORS
-const allowedOrigins = (process.env.FRONTEND_URL || '')
-  .split(',')
-  .map((s) => s.trim())
-  .filter(Boolean);
+const allowedOrigins = [
+  'https://nexora.riseuptech.com.np',
+  ...(process.env.FRONTEND_URL || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean),
+];
 
 app.use(
   cors({
@@ -103,12 +106,19 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5000;
-connectDB()
-  .then(() => {
-    startCleanupWorker();
-    server.listen(PORT, () => console.log(`🚀 API on http://localhost:${PORT}`));
-  })
-  .catch((err) => {
-    console.error('❌ DB connection failed:', err.message);
-    process.exit(1);
-  });
+if (process.env.VERCEL) {
+  connectDB()
+    .then(() => startCleanupWorker())
+    .catch((err) => console.error('❌ DB connection failed:', err.message));
+  module.exports = app;
+} else {
+  connectDB()
+    .then(() => {
+      startCleanupWorker();
+      server.listen(PORT, () => console.log(`🚀 API on http://localhost:${PORT}`));
+    })
+    .catch((err) => {
+      console.error('❌ DB connection failed:', err.message);
+      process.exit(1);
+    });
+}

@@ -353,13 +353,15 @@ exports.getSuggestions = async (req, res) => {
 // ============================================================
 exports.createPost = async (req, res) => {
   try {
-    const { content, visibility, asBusiness } = req.body || {};
+    const { content, visibility, asBusiness, mediaUrls: incomingMediaUrls } = req.body || {};
     const contentStr = typeof content === 'string' ? content.trim() : '';
-    const files = Array.isArray(req.files) ? req.files : [];
-    if (!contentStr && files.length === 0) {
+    const mediaUrls = Array.isArray(incomingMediaUrls)
+      ? incomingMediaUrls.filter((url) => typeof url === 'string' && url.trim()).map((url) => url.trim())
+      : [];
+    if (!contentStr && mediaUrls.length === 0) {
       return res.status(400).json({ error: 'A post needs either text or at least one image' });
     }
-    if (files.length > 5) {
+    if (mediaUrls.length > 5) {
       return res.status(400).json({ error: 'Maximum 5 images per post' });
     }
     const allowedVisibility = ['public', 'private', 'companions'];
@@ -377,14 +379,26 @@ exports.createPost = async (req, res) => {
       businessId = access.business._id;
     }
 
-    const mediaUrls = [];
     let mediaType = 'none';
-    for (const file of files) {
-      const result = await uploadBufferToCloudinary(file.buffer, 'nexora_posts');
-      mediaUrls.push(result.secure_url);
-      if (result.resource_type === 'image') mediaType = 'image';
-      else if (result.resource_type === 'video') mediaType = 'video';
-      else mediaType = 'pdf';
+    if (mediaUrls.length > 0) {
+      for (const mediaUrl of mediaUrls) {
+        let parsedUrl;
+        try {
+          parsedUrl = new URL(mediaUrl);
+        } catch {
+          return res.status(400).json({ error: 'Invalid media URL' });
+        }
+        const pathname = parsedUrl.pathname;
+        if (
+          parsedUrl.protocol !== 'https:' ||
+          parsedUrl.hostname !== 'res.cloudinary.com' ||
+          !pathname.includes('/nexora_posts/')
+        ) {
+          return res.status(400).json({ error: 'Media URL must be a Cloudinary post upload' });
+        }
+      }
+      if (/\/video\/upload\//.test(mediaUrls[0])) mediaType = 'video';
+      else if (/\/image\/upload\//.test(mediaUrls[0])) mediaType = 'image';
     }
 
     const post = await Post.create({
@@ -1326,15 +1340,30 @@ exports.shareJob = async (req, res) => {
 // ============================================================
 exports.createStoryUploadSignature = async (req, res) => {
   try {
-    const { mediaType, folder: requestedFolder } = req.body || {};
-    const folder = requestedFolder || 'nexora_stories';
+    const rawBody = req.body && typeof req.body === 'object' ? req.body : {};
+    console.log('[signature] request', {
+      contentType: req.headers['content-type'],
+      body: rawBody,
+    });
+    const rawMediaType = rawBody.mediaType || rawBody.resourceType || rawBody.resource_type;
+    const normalizedRawMediaType = rawMediaType === 'photo' ? 'image' : rawMediaType;
+    const mediaType = ['image', 'video', 'raw'].includes(normalizedRawMediaType)
+      ? normalizedRawMediaType
+      : 'image';
+    const folder = typeof (rawBody.folder || rawBody.folderName) === 'string' && (rawBody.folder || rawBody.folderName).trim()
+      ? (rawBody.folder || rawBody.folderName).trim()
+      : 'nexora_stories';
     const allowedMediaTypes = {
       nexora_stories: ['image', 'video'],
       nexora_events: ['image'],
       nexora_event_docs: ['raw'],
+      nexora_posts: ['image', 'video'],
     };
     if (!Object.prototype.hasOwnProperty.call(allowedMediaTypes, folder) || !allowedMediaTypes[folder].includes(mediaType)) {
-      return res.status(400).json({ error: 'Invalid upload folder or media type' });
+      return res.status(400).json({
+        error: 'Invalid upload folder or media type',
+        received: { folder, mediaType: rawMediaType },
+      });
     }
 
     const timestamp = Math.floor(Date.now() / 1000);
@@ -1358,7 +1387,7 @@ exports.createStoryUploadSignature = async (req, res) => {
 
 exports.createStory = async (req, res) => {
   try {
-    const { mediaUrl, mediaType } = req.body || {};
+    const { mediaUrl, mediaType, visibility } = req.body || {};
     if (!['image', 'video'].includes(mediaType)) {
       return res.status(400).json({ error: 'Media type must be image or video' });
     }
@@ -1389,6 +1418,7 @@ exports.createStory = async (req, res) => {
       author: req.userId,
       mediaUrl: parsedMediaUrl.toString(),
       mediaType,
+      visibility: visibility === 'friends' ? 'friends' : 'public',
     });
     return res.status(201).json(story);
   } catch (err) {
@@ -1401,6 +1431,9 @@ exports.getStories = async (req, res) => {
   try {
     const blockSets = await getBlockSets(req.userId);
     const hiddenUserIds = getHiddenUserIds(blockSets);
+    const me = await User.findById(req.userId).select('following followers');
+    const iFollow = new Set((me?.following || []).map((id) => String(id)));
+    const followsMe = new Set((me?.followers || []).map((id) => String(id)));
     const stories = await Story.find({ author: { $nin: [...hiddenUserIds] } })
       .populate('author', 'name profileImageUrl')
       .sort({ createdAt: -1 });
@@ -1410,6 +1443,10 @@ exports.getStories = async (req, res) => {
     for (const story of stories) {
       const authorId = String(story.author?._id || '');
       if (!authorId || byAuthor.has(authorId)) continue;
+      if (story.visibility === 'friends' && authorId !== currentUserId) {
+        const isMutual = iFollow.has(authorId) && followsMe.has(authorId);
+        if (!isMutual) continue;
+      }
 
       byAuthor.set(authorId, {
         authorId,
@@ -1421,6 +1458,7 @@ exports.getStories = async (req, res) => {
           (viewerId) => String(viewerId) === currentUserId
         ),
         createdAt: story.createdAt,
+        visibility: story.visibility || 'public',
       });
     }
 
@@ -1452,6 +1490,17 @@ exports.getStoryById = async (req, res) => {
     ) {
       return res.status(404).json({ error: 'Story not found' });
     }
+    if (
+      String(story.author?._id || story.author) !== String(req.userId) &&
+      story.visibility === 'friends'
+    ) {
+      const me = await User.findById(req.userId).select('following followers');
+      const iFollow = (me?.following || []).some((id) => String(id) === String(story.author?._id || story.author));
+      const followsMe = (me?.followers || []).some((id) => String(id) === String(story.author?._id || story.author));
+      if (!(iFollow && followsMe)) {
+        return res.status(404).json({ error: 'Story not found' });
+      }
+    }
 
     const storyData = story.toObject();
     delete storyData.viewers;
@@ -1480,8 +1529,17 @@ exports.getStoriesByUser = async (req, res) => {
       return res.status(404).json({ error: 'Stories not found' });
     }
 
+    let visibilityFilter = {};
+    if (String(userId) !== String(req.userId)) {
+      const me = await User.findById(req.userId).select('following followers');
+      const iFollow = (me?.following || []).some((id) => String(id) === String(userId));
+      const followsMe = (me?.followers || []).some((id) => String(id) === String(userId));
+      if (!(iFollow && followsMe)) visibilityFilter = { visibility: 'public' };
+    }
+
     const stories = await Story.find({
       author: userId,
+      ...visibilityFilter,
       createdAt: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
     })
       .select('-viewers')
@@ -1940,6 +1998,24 @@ exports.deletePost = async (req, res) => {
 };
 
 
+exports.getStoryViewers = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ error: 'Invalid story id' });
+    }
+    const story = await Story.findById(id)
+      .populate('viewers', 'name username occupation profileImageUrl');
+    if (!story) return res.status(404).json({ error: 'Story not found' });
+    if (String(story.author) !== String(req.userId)) {
+      return res.status(403).json({ error: 'Only the story owner can view this list' });
+    }
+    return res.status(200).json(story.viewers || []);
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
 exports.markStorySeen = async (req, res) => {
   try {
     const { id } = req.params;
@@ -1947,11 +2023,19 @@ exports.markStorySeen = async (req, res) => {
       return res.status(400).json({ error: 'Invalid story id' });
     }
 
-    const story = await Story.findById(id).select('author');
+    const story = await Story.findById(id).select('author visibility');
     if (!story) return res.status(404).json({ error: 'Story not found' });
     const blockSets = await getBlockSets(req.userId);
     if (isBlockedBetween(blockSets.blockedByMe, blockSets.blockedMe, story.author)) {
       return res.status(404).json({ error: 'Story not found' });
+    }
+    if (String(story.author) !== String(req.userId) && story.visibility === 'friends') {
+      const me = await User.findById(req.userId).select('following followers');
+      const iFollow = (me?.following || []).some((id) => String(id) === String(story.author));
+      const followsMe = (me?.followers || []).some((id) => String(id) === String(story.author));
+      if (!(iFollow && followsMe)) {
+        return res.status(403).json({ error: 'This story is for close friends only' });
+      }
     }
     await Story.updateOne(
       { _id: id },
