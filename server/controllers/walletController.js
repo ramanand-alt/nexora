@@ -17,8 +17,8 @@ exports.initiateKhalti = async (req, res) => {
   try {
     if (!KHALTI_SECRET || /^(?:your_|change_|replace_|<)/i.test(KHALTI_SECRET)) {
       return res.status(500).json({
-        error: 'Khalti is not configured on the server',
-        detail: 'Set KHALTI_SECRET_KEY in server/.env and restart the server.',
+        error: 'Payment Service Temporarily Unavailable',
+        detail: 'We are currently unable to process your payment. Please try again later.',
       });
     }
 
