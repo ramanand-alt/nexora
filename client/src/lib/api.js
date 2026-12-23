@@ -229,8 +229,11 @@ export const api = {
     request(`/api/social/promote/preview?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`, { token }),
   promoteEstimate: (dailyBudget, durationDays, token) =>
     request('/api/social/promote/estimate', { method: 'POST', body: { dailyBudget, durationDays }, token }),
-  initiatePromotion: (data, token) =>
-    request('/api/social/promote/initiate', { method: 'POST', body: data, token }),
+  promoteDraft: (data, token) =>
+    request('/api/social/promote/draft', { method: 'POST', body: data, token }),
+  payPromotion: (promotionId, paymentMethod, token) =>
+    request('/api/social/promote/pay', { method: 'POST', body: { promotionId, paymentMethod }, token }),
+  getPromotion: (id, token) => request(`/api/social/promote/${id}`, { token }),
   confirmKhaltiPromotion: (pidx, token) =>
     request('/api/social/promote/confirm-khalti', { method: 'POST', body: { pidx }, token }),
   myPromotions: (token) => request('/api/social/promote/my', { token }),

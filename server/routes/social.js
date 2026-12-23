@@ -34,7 +34,8 @@ router.get('/business/dashboard', requireAuth, businessController.getBusinessDas
 router.post('/promote', requireAuth, socialController.promoteToPost);
 router.get('/promote/preview', requireAuth, promotionController.previewItem);
 router.post('/promote/estimate', requireAuth, promotionController.estimateCost);
-router.post('/promote/initiate', requireAuth, promotionController.initiatePromotion);
+router.post('/promote/draft', requireAuth, promotionController.promoteDraft);
+router.post('/promote/pay', requireAuth, promotionController.payPromotion);
 router.post('/promote/confirm-khalti', requireAuth, promotionController.confirmKhaltiPromotion);
 router.get('/promote/my', requireAuth, promotionController.myPromotions);
 router.get('/promote/:id', requireAuth, promotionController.getPromotion);

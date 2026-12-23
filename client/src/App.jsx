@@ -53,6 +53,7 @@ const NexonAI = lazy(() => import('./pages/NexonAI'));
 const WalletKhaltiReturn = lazy(() => import('./pages/WalletKhaltiReturn'));
 const WalletLinked = lazy(() => import('./pages/WalletLinked'));
 const PromotePage = lazy(() => import('./pages/PromotePage'));
+const PromotePayPage = lazy(() => import('./pages/PromotePayPage'));
 const PromoteKhaltiReturn = lazy(() => import('./pages/PromoteKhaltiReturn'));
 
 function PageLoader() {
@@ -117,6 +118,7 @@ function AppRoutes() {
           <Route path="/activities" element={<Activities />} />
           <Route path="/business" element={<Business />} />
           <Route path="/business/promote" element={<PromotePage />} />
+          <Route path="/business/promote/pay/:promotionId" element={<PromotePayPage />} />
           <Route path="/business/promote/khalti/return" element={<PromoteKhaltiReturn />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="/settings/business" element={<BusinessAccessSettings />} />

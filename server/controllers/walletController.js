@@ -4,6 +4,7 @@ const Transaction = require('../models/Transaction');
 const LinkedWallet = require('../models/LinkedWallet');
 const { pushNotification } = require('../utils/notify');
 const { verifyMpin } = require('./mpinController');
+const { requestKhalti, getKhaltiErrorResponse } = require('../utils/khalti');
 
 const KHALTI_BASE = process.env.KHALTI_API_BASE || 'https://dev.khalti.com/api/v2';
 const KHALTI_SECRET = process.env.KHALTI_SECRET_KEY;
@@ -54,20 +55,27 @@ exports.initiateKhalti = async (req, res) => {
 
     console.log('[Khalti] initiate payload:', JSON.stringify(payload));
 
-    const response = await fetch(`${KHALTI_BASE}/epayment/initiate/`, {
-      method: 'POST',
-      headers: {
-        Authorization: `key ${KHALTI_SECRET}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(payload),
-    });
+    let response;
+    try {
+      response = await requestKhalti(`${KHALTI_BASE}/epayment/initiate/`, {
+        method: 'POST',
+        headers: {
+          Authorization: `key ${KHALTI_SECRET}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+    } catch (err) {
+      console.error('[Khalti] initiate error:', err);
+      return res.status(502).json(getKhaltiErrorResponse(err));
+    }
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.pidx || !data.payment_url) {
       console.error('[Khalti] initiate failed:', response.status, JSON.stringify(data));
       return res.status(502).json({
         error: 'Khalti rejected the payment request',
         detail: data?.detail || data?.error || 'Could not start Khalti payment',
+        code: 'KHALTI_ERROR',
         khaltiStatus: response.status,
       });
     }
@@ -110,20 +118,29 @@ exports.verifyKhalti = async (req, res) => {
       return res.json({ success: true, already: true, amount: tx.amount });
     }
 
-    const response = await fetch(`${KHALTI_BASE}/epayment/lookup/`, {
-      method: 'POST',
-      headers: {
-        Authorization: `key ${KHALTI_SECRET}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ pidx }),
-    });
+    let response;
+    try {
+      response = await requestKhalti(`${KHALTI_BASE}/epayment/lookup/`, {
+        method: 'POST',
+        headers: {
+          Authorization: `key ${KHALTI_SECRET}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ pidx }),
+      });
+    } catch (err) {
+      console.error('[Khalti] lookup error:', err);
+      return res.status(502).json(getKhaltiErrorResponse(err));
+    }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       console.error('Khalti lookup failed:', response.status, data);
       tx.status = 'failed';
       await tx.save();
-      return res.status(502).json({ error: data?.detail || 'Could not verify payment' });
+      return res.status(502).json({
+        error: data?.detail || 'Could not verify payment',
+        code: 'KHALTI_ERROR',
+      });
     }
 
     if (data.status !== 'Completed') {

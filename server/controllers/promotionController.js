@@ -6,9 +6,13 @@ const Event = require('../models/Event');
 const Post = require('../models/Post');
 const User = require('../models/User');
 const { getBusinessAccess, hasPermission } = require('../utils/businessAccess');
+const { requestKhalti, getKhaltiErrorResponse } = require('../utils/khalti');
 
-const MIN_DAILY_BUDGET = 50;
-const MAX_DURATION_DAYS = 90;
+const FIXED_DAILY_BUDGET = 100;
+const FIXED_DISCOUNT_PERCENT = 20;
+const FIXED_VAT_PERCENT = 13;
+const FIXED_MIN_DAYS = 2;
+const FIXED_MAX_DAYS = 30;
 
 async function getOwnedBusiness(userId) {
   return Business.findOne({ owner: userId }).select('_id brandName legalName logoUrl bannerUrl description');
@@ -87,22 +91,21 @@ exports.previewItem = async (req, res) => {
 
 exports.estimateCost = async (req, res) => {
   try {
-    const daily = Number(req.body?.dailyBudget);
     const days = Number(req.body?.durationDays);
-    if (!Number.isFinite(daily) || daily < MIN_DAILY_BUDGET) {
-      return res.status(400).json({ error: `Daily budget must be at least ${MIN_DAILY_BUDGET} NPR` });
+    if (!Number.isInteger(days) || days < FIXED_MIN_DAYS || days > FIXED_MAX_DAYS) {
+      return res.status(400).json({ error: `Duration must be ${FIXED_MIN_DAYS}-${FIXED_MAX_DAYS} days` });
     }
-    if (!Number.isInteger(days) || days < 1 || days > MAX_DURATION_DAYS) {
-      return res.status(400).json({ error: `Duration must be 1-${MAX_DURATION_DAYS} days` });
-    }
-    const totalCost = daily * days;
-    return res.json({ dailyBudget: daily, durationDays: days, totalCost, estimatedImpressions: Math.round(daily * 4 * days) });
+    const original = FIXED_DAILY_BUDGET * days;
+    const afterDiscount = original * (1 - FIXED_DISCOUNT_PERCENT / 100);
+    const vatAmount = afterDiscount * FIXED_VAT_PERCENT / 100;
+    const totalCost = Math.round((afterDiscount + vatAmount) * 100) / 100;
+    return res.json({ dailyBudget: FIXED_DAILY_BUDGET, durationDays: days, totalCost, estimatedImpressions: Math.round(FIXED_DAILY_BUDGET * 4 * days) });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
 };
 
-exports.initiatePromotion = async (req, res) => {
+exports.promoteDraft = async (req, res) => {
   try {
     const body = req.body || {};
     if (!['job', 'event', 'business'].includes(body.itemType)) {
@@ -111,28 +114,24 @@ exports.initiatePromotion = async (req, res) => {
     const headline = String(body.headline || '').trim();
     if (headline.length < 3) return res.status(400).json({ error: 'Headline is required' });
     if (!body.ctaType) return res.status(400).json({ error: 'Call-to-action is required' });
-    const dailyBudget = Number(body.dailyBudget);
-    const durationDays = Number(body.durationDays);
-    if (!Number.isFinite(dailyBudget) || dailyBudget < MIN_DAILY_BUDGET) {
-      return res.status(400).json({ error: `Daily budget must be at least ${MIN_DAILY_BUDGET} NPR` });
-    }
-    if (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > MAX_DURATION_DAYS) {
-      return res.status(400).json({ error: `Duration must be 1-${MAX_DURATION_DAYS} days` });
-    }
-    if (!['riseup_pay', 'khalti'].includes(body.paymentMethod)) {
-      return res.status(400).json({ error: 'Invalid payment method' });
+    const days = Number(body.days);
+    if (!Number.isInteger(days) || days < FIXED_MIN_DAYS || days > FIXED_MAX_DAYS) {
+      return res.status(400).json({ error: `Duration must be between ${FIXED_MIN_DAYS} and ${FIXED_MAX_DAYS} days` });
     }
 
-    const ownedBusiness = await getOwnedBusiness(req.userId);
-    if (!ownedBusiness) return res.status(403).json({ error: 'Register a business first' });
-    const item = await verifyItem(req.userId, body.itemType, body.itemRef, ownedBusiness._id);
+    const business = await getOwnedBusiness(req.userId);
+    if (!business) return res.status(403).json({ error: 'Register a business first' });
+    const item = await verifyItem(req.userId, body.itemType, body.itemRef, business._id);
     if (!item) return res.status(404).json({ error: 'Item not found or not yours' });
 
-    const startsAt = new Date();
-    const endsAt = new Date(startsAt.getTime() + durationDays * 24 * 60 * 60 * 1000);
-    const totalCost = dailyBudget * durationDays;
+    const original = FIXED_DAILY_BUDGET * days;
+    const afterDiscount = original * (1 - FIXED_DISCOUNT_PERCENT / 100);
+    const vatAmount = afterDiscount * FIXED_VAT_PERCENT / 100;
+    const totalCost = Math.round((afterDiscount + vatAmount) * 100) / 100;
+    const now = new Date();
+
     const promotion = await Promotion.create({
-      business: ownedBusiness._id,
+      business: business._id,
       createdBy: req.userId,
       itemType: body.itemType,
       itemRef: body.itemRef,
@@ -147,71 +146,120 @@ exports.initiatePromotion = async (req, res) => {
         ageMin: Number(body.audience?.ageMin) || 18,
         ageMax: Number(body.audience?.ageMax) || 65,
       },
-      dailyBudget,
-      durationDays,
+      dailyBudget: FIXED_DAILY_BUDGET,
+      durationDays: days,
       totalCost,
-      startsAt,
-      endsAt,
+      startsAt: now,
+      endsAt: new Date(now.getTime() + days * 24 * 60 * 60 * 1000),
       schedule: body.schedule || { mode: 'continuous' },
-      paymentMethod: body.paymentMethod,
+      paymentMethod: 'riseup_pay',
       paymentStatus: 'pending',
       status: 'draft',
     });
 
-    if (body.paymentMethod === 'riseup_pay') {
+    return res.status(201).json({ success: true, promotionId: promotion._id, totalCost });
+  } catch (err) {
+    console.error('promoteDraft error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+exports.payPromotion = async (req, res) => {
+  try {
+    const { promotionId, paymentMethod } = req.body || {};
+    if (!mongoose.Types.ObjectId.isValid(promotionId)) {
+      return res.status(400).json({ error: 'Invalid promotion id' });
+    }
+    if (!['riseup_pay', 'khalti'].includes(paymentMethod)) {
+      return res.status(400).json({ error: 'Invalid payment method' });
+    }
+
+    const promotion = await Promotion.findOne({ _id: promotionId, createdBy: req.userId });
+    if (!promotion) return res.status(404).json({ error: 'Promotion not found' });
+    if (promotion.paymentStatus === 'paid') {
+      return res.json({ success: true, already: true, paymentMethod: promotion.paymentMethod });
+    }
+
+    const business = await getOwnedBusiness(req.userId);
+    let item = business;
+    if (promotion.itemType === 'job') item = await Job.findById(promotion.itemRef);
+    if (promotion.itemType === 'event') item = await Event.findById(promotion.itemRef);
+
+    if (paymentMethod === 'riseup_pay') {
       const debited = await User.findOneAndUpdate(
-        { _id: req.userId, coins: { $gte: totalCost } },
-        { $inc: { coins: -totalCost } },
+        { _id: req.userId, coins: { $gte: promotion.totalCost } },
+        { $inc: { coins: -promotion.totalCost } },
         { new: true }
       );
-      if (!debited) {
-        await Promotion.deleteOne({ _id: promotion._id });
-        return res.status(400).json({ error: 'Insufficient NXC balance' });
-      }
+      if (!debited) return res.status(400).json({ error: 'Insufficient NXC balance' });
+
+      const startsAt = new Date();
+      promotion.paymentMethod = 'riseup_pay';
       promotion.paymentStatus = 'paid';
       promotion.paymentRef = `nxc_${promotion._id}`;
       promotion.status = 'active';
+      promotion.startsAt = startsAt;
+      promotion.endsAt = new Date(startsAt.getTime() + promotion.durationDays * 24 * 60 * 60 * 1000);
       await promotion.save();
-      const post = await createPromotedPost(promotion, ownedBusiness, item, req.userId);
-      promotion.post = post._id;
-      await promotion.save();
-      return res.json({ success: true, promotionId: promotion._id, paymentMethod: 'riseup_pay', post });
+
+      if (!promotion.post) {
+        const post = await createPromotedPost(promotion, business, item, req.userId);
+        promotion.post = post._id;
+        await promotion.save();
+      }
+      return res.json({ success: true, paymentMethod: 'riseup_pay', promotionId: promotion._id });
     }
 
     const secret = process.env.KHALTI_SECRET_KEY;
-    if (!secret) {
-      await Promotion.deleteOne({ _id: promotion._id });
-      return res.status(500).json({ error: 'Khalti not configured' });
-    }
+    if (!secret) return res.status(500).json({ error: 'Khalti not configured' });
     const base = process.env.KHALTI_API_BASE || 'https://dev.khalti.com/api/v2';
     const returnUrl = process.env.KHALTI_PROMOTION_RETURN_URL || 'http://localhost:5173/business/promote/khalti/return';
     const user = await User.findById(req.userId).select('name email mobile');
     const phone = String(user?.mobile || '').replace(/\D/g, '').slice(-10) || '9800000000';
-    const response = await fetch(`${base}/epayment/initiate/`, {
-      method: 'POST',
-      headers: { Authorization: `key ${secret}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        return_url: returnUrl,
-        website_url: process.env.KHALTI_WEBSITE_URL || process.env.FRONTEND_URL || 'http://localhost:5173',
-        amount: totalCost * 100,
-        purchase_order_id: `promo_${promotion._id}`,
-        purchase_order_name: `Promotion ${headline}`,
-        customer_info: { name: user?.name || 'Business Owner', email: user?.email, phone },
-      }),
-    });
+    const amountPaisa = Math.round(promotion.totalCost * 100);
+
+    let response;
+    try {
+      response = await requestKhalti(`${base}/epayment/initiate/`, {
+        method: 'POST',
+        headers: { Authorization: `key ${secret}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          return_url: returnUrl,
+          website_url: process.env.KHALTI_WEBSITE_URL || process.env.FRONTEND_URL || 'http://localhost:5173',
+          amount: amountPaisa,
+          purchase_order_id: `promo_${promotion._id}`,
+          purchase_order_name: `Promotion ${promotion.headline}`,
+          customer_info: { name: user?.name || 'Business Owner', email: user?.email, phone },
+        }),
+      });
+    } catch (error) {
+      console.error('Khalti initiation request failed:', error);
+      return res.status(502).json(getKhaltiErrorResponse(
+        error,
+        'Khalti is currently unreachable. Please try Riseup Pay or retry in a moment.'
+      ));
+    }
+
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.payment_url) {
-      await Promotion.deleteOne({ _id: promotion._id });
-      return res.status(502).json({ error: data?.detail || 'Khalti initiate failed' });
+      return res.status(502).json({
+        error: data?.detail || 'Payment gateway error. Please try again.',
+        code: 'KHALTI_ERROR',
+      });
     }
+
+    promotion.paymentMethod = 'khalti';
     promotion.paymentRef = data.pidx;
     await promotion.save();
-    return res.json({ success: true, promotionId: promotion._id, paymentMethod: 'khalti', payment_url: data.payment_url, pidx: data.pidx });
+    return res.json({ success: true, paymentMethod: 'khalti', payment_url: data.payment_url, pidx: data.pidx });
   } catch (err) {
-    console.error('initiatePromotion error:', err);
+    console.error('payPromotion error:', err);
     return res.status(500).json({ error: err.message });
   }
 };
+
+// Backward-compatible wrapper for older clients.
+exports.initiatePromotion = exports.payPromotion;
 
 exports.confirmKhaltiPromotion = async (req, res) => {
   try {
@@ -224,19 +272,28 @@ exports.confirmKhaltiPromotion = async (req, res) => {
     }
     const secret = process.env.KHALTI_SECRET_KEY;
     const base = process.env.KHALTI_API_BASE || 'https://dev.khalti.com/api/v2';
-    const response = await fetch(`${base}/epayment/lookup/`, {
-      method: 'POST',
-      headers: { Authorization: `key ${secret}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ pidx }),
-    });
+    let response;
+    try {
+      response = await requestKhalti(`${base}/epayment/lookup/`, {
+        method: 'POST',
+        headers: { Authorization: `key ${secret}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ pidx }),
+      });
+    } catch (error) {
+      console.error('Khalti verification request failed:', error);
+      return res.status(502).json(getKhaltiErrorResponse(error));
+    }
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.status !== 'Completed') {
       promotion.paymentStatus = 'failed';
       await promotion.save();
       return res.status(400).json({ error: 'Payment not completed' });
     }
+    const startsAt = new Date();
     promotion.paymentStatus = 'paid';
     promotion.status = 'active';
+    promotion.startsAt = startsAt;
+    promotion.endsAt = new Date(startsAt.getTime() + promotion.durationDays * 24 * 60 * 60 * 1000);
     await promotion.save();
     if (!promotion.post) {
       const business = await Business.findById(promotion.business);
