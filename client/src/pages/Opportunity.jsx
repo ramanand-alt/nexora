@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Search, MapPin, Clock, Building2, ChevronRight, Briefcase,
-  Filter, Calendar, Users, Globe,
+  Filter, Calendar, Users, Globe, Zap,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
@@ -190,8 +190,13 @@ function JobCard({ job, isGuest, navigate }) {
     <motion.div
       variants={fadeInUp}
       onClick={() => navigate(`/job/${job._id}`)}
-      className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg transition flex flex-col cursor-pointer"
+      className="relative bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg transition flex flex-col cursor-pointer"
     >
+      {job.promoted && (!job.promotedUntil || new Date(job.promotedUntil) > new Date()) && (
+        <span className="absolute top-3 left-3 z-10 bg-[#031A4A] text-white text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1">
+          <Zap size={10} /> Promoted
+        </span>
+      )}
       {job.postImageUrl && (
         <div className="h-40 w-full overflow-hidden bg-gray-100">
           <img src={job.postImageUrl} alt={job.title} className="w-full h-full object-cover" />
@@ -267,8 +272,13 @@ function EventCard({ event, navigate }) {
     <motion.div
       variants={fadeInUp}
       onClick={() => navigate(`/events/${event._id}`)}
-      className="bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg transition flex flex-col cursor-pointer"
+      className="relative bg-white rounded-3xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-lg transition flex flex-col cursor-pointer"
     >
+      {event.promoted && (!event.promotedUntil || new Date(event.promotedUntil) > new Date()) && (
+        <span className="absolute top-3 left-3 z-10 bg-[#031A4A] text-white text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1">
+          <Zap size={10} /> Promoted
+        </span>
+      )}
       {event.bannerUrl ? (
         <div className="h-40 w-full overflow-hidden bg-gray-100">
           <img src={event.bannerUrl} alt={event.title} className="w-full h-full object-cover" />

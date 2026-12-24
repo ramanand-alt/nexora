@@ -3,7 +3,7 @@
 <p align="center">
   <strong>Your World. Your Opportunities.</strong>
   <br/>
-  <strong>By Riseup-Tech Software Company Pvt. Ltd.</strong>
+  <strong>By Riseup-Tech Software Company.</strong>
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@
 
 The Nexora Backend is the central server-side infrastructure responsible for managing application data, business logic, authentication, API communication, and integrations.
 
-Developed by **Riseup-Tech Software Company Pvt. Ltd.**, the backend is designed with a modular and scalable architecture to support Nexora's growing digital ecosystem.
+Developed by **Riseup-Tech Software Company.**, the backend is designed with a modular and scalable architecture to support Nexora's growing digital ecosystem.
 
 It connects the frontend application with databases, external services, and platform functionalities.
 
@@ -475,7 +475,7 @@ Future development priorities include:
 
 ## 🏢 Developed By
 
-**Riseup-Tech Software Company Pvt. Ltd.**
+**Riseup-Tech Software Company.**
 
 Building innovative software and digital ecosystems.
 
@@ -486,7 +486,7 @@ Building innovative software and digital ecosystems.
 
 ## 📄 License
 
-Copyright © 2026 Riseup-Tech Software Company Pvt. Ltd.
+Copyright © 2026 Riseup-Tech Software Company.
 
 All rights reserved.
 
@@ -499,5 +499,5 @@ This is proprietary software. Redistribution, modification, or commercial use re
   <br/>
   Your World. Your Opportunities.
   <br/><br/>
-  Powered by Riseup-Tech Software Company Pvt. Ltd.
+  Powered by Riseup-Tech Software Company.
 </p>

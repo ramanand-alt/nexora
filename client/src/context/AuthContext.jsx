@@ -54,6 +54,22 @@ export function AuthProvider({ children }) {
       .finally(() => setLoading(false));
   }, []);
 
+  useEffect(() => {
+    if (!token) return undefined;
+    const refreshPlan = () => {
+      if (document.visibilityState !== 'visible') return;
+      api.me(token)
+        .then(({ user: authenticatedUser }) => {
+          if (!authenticatedUser) return;
+          setUser(authenticatedUser);
+          localStorage.setItem(USER_KEY, JSON.stringify(authenticatedUser));
+        })
+        .catch(() => {});
+    };
+    document.addEventListener('visibilitychange', refreshPlan);
+    return () => document.removeEventListener('visibilitychange', refreshPlan);
+  }, [token]);
+
   const login = useCallback(async (email, password) => {
     const { token, user } = await api.login({ email, password });
     localStorage.setItem(TOKEN_KEY, token);

@@ -1,223 +1,119 @@
-
-import { motion } from 'framer-motion';
-import {
-  Crown,
-  Sparkles,
-  Rocket,
-  CalendarDays,
-  LockKeyhole,
-  Star,
-  ArrowLeft,
-  Bell,
-  CheckCircle2,
-} from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, CheckCircle2, Crown, Loader2, Star, Zap } from 'lucide-react';
+import { api } from '../lib/api';
+
+const featureIcons = {
+  'Plus badge on profile': Star,
+  'Premium badge on profile': Crown,
+  'Advanced profile customization': Zap,
+  'Premium profile themes': Star,
+  'Detailed analytics dashboard': Zap,
+  'Exclusive themes': Star,
+  'Higher limits on all features': Zap,
+  'More promotion priority': Zap,
+};
 
 export default function Premium() {
   const navigate = useNavigate();
+  const token = localStorage.getItem('nexora_token');
+  const [plans, setPlans] = useState([]);
+  const [myPlan, setMyPlan] = useState(null);
+  const [billing, setBilling] = useState('monthly');
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    Promise.all([
+      api.getPlans(token).catch(() => []),
+      token ? api.getMyPlan(token).catch(() => null) : Promise.resolve(null),
+    ])
+      .then(([plansResult, myPlanResult]) => {
+        setPlans(Array.isArray(plansResult) ? plansResult : []);
+        setMyPlan(myPlanResult);
+      })
+      .finally(() => setLoading(false));
+  }, [token]);
+
+  const subscribe = async (planKey) => {
+    if (!token) return navigate('/login', { state: { from: '/premium' } });
+    navigate(`/premium/pay?plan=${encodeURIComponent(planKey)}&billing=${encodeURIComponent(billing)}`);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#F4F7FE] flex items-center justify-center">
+        <Loader2 className="animate-spin text-[#00A3FF]" size={28} />
+      </div>
+    );
+  }
+
+  const currentPlan = myPlan?.plan || 'free';
 
   return (
-    <div className="min-h-screen bg-[#F4F7FE] text-[#031A4A] overflow-hidden relative">
-
-      {/* Background decoration */}
-      <div className="absolute top-0 left-0 w-full h-[480px] bg-gradient-to-br from-[#031A4A] via-[#063B91] to-[#0055FF] rounded-b-[3rem]" />
-
-      <div className="absolute top-20 right-0 w-72 h-72 bg-blue-400/20 rounded-full blur-[100px]" />
-      <div className="absolute top-40 left-0 w-72 h-72 bg-purple-500/20 rounded-full blur-[100px]" />
-
-      <div className="relative z-10 max-w-5xl mx-auto px-5 py-8">
-
-        {/* Back button */}
-        <button
-          onClick={() => navigate(-1)}
-          className="flex items-center gap-2 text-white/80 hover:text-white transition mb-12"
-        >
-          <ArrowLeft size={20} />
-          <span className="text-sm font-semibold">Go Back</span>
-        </button>
-
-        {/* Hero */}
-        <div className="text-center text-white pt-5 pb-16">
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.7 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.6 }}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-full bg-white/10 border border-white/20 backdrop-blur-md mb-8"
-          >
-            <Sparkles size={15} className="text-yellow-300" />
-            <span className="text-xs font-bold tracking-[0.2em] uppercase">
-              Something Extraordinary Is Coming
-            </span>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 25 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7 }}
-          >
-            <div className="w-24 h-24 mx-auto rounded-[2rem] bg-gradient-to-br from-yellow-200 via-yellow-400 to-orange-400 flex items-center justify-center shadow-2xl shadow-yellow-500/30 mb-8">
-              <Crown size={48} className="text-[#031A4A]" />
-            </div>
-
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tight mb-5">
-              Nexora <span className="text-yellow-300">Premium</span>
-            </h1>
-
-            <p className="text-blue-100 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed">
-              Unlock more possibilities. Experience more power.
-              Take your Nexora journey to the next level.
-            </p>
-          </motion.div>
-
-          {/* Launch notice */}
-          <motion.div
-            initial={{ opacity: 0, y: 25 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3, duration: 0.7 }}
-            className="max-w-xl mx-auto mt-12 p-6 sm:p-8 rounded-3xl bg-white/10 border border-white/20 backdrop-blur-xl"
-          >
-            <div className="flex justify-center mb-4">
-              <div className="p-4 rounded-2xl bg-yellow-400/20">
-                <CalendarDays size={32} className="text-yellow-300" />
-              </div>
-            </div>
-
-            <p className="text-blue-200 text-xs font-bold uppercase tracking-[0.25em] mb-3">
-              Official Nexora Launch
-            </p>
-
-            <h2 className="text-3xl sm:text-4xl font-black text-white mb-2">
-              18 Falgun 2083
-            </h2>
-
-            <p className="text-blue-100 text-sm">
-              Nexora Premium plans will be introduced after the official publication.
-            </p>
-
-            <div className="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-yellow-400 text-[#031A4A] font-black text-sm">
-              <LockKeyhole size={17} />
-              COMING SOON
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Benefits preview */}
-        <div className="py-10">
-          <div className="text-center mb-10">
-            <span className="text-blue-600 font-bold text-xs uppercase tracking-[0.25em]">
-              The Future of Nexora
-            </span>
-            <h2 className="text-3xl font-black mt-3">
-              More Power. More Opportunities.
-            </h2>
-            <p className="text-gray-500 mt-3 text-sm max-w-xl mx-auto">
-              Get ready for an enhanced experience with upcoming
-              premium features.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-
-            {[
-              {
-                icon: Rocket,
-                title: 'Advanced Features',
-                desc: 'Unlock additional tools and powerful platform capabilities.'
-              },
-              {
-                icon: Star,
-                title: 'Exclusive Benefits',
-                desc: 'Enjoy special privileges and premium experiences.'
-              },
-              {
-                icon: Sparkles,
-                title: 'Enhanced Experience',
-                desc: 'Discover more ways to grow, connect and achieve.'
-              },
-              {
-                icon: Crown,
-                title: 'Premium Identity',
-                desc: 'Stand out with exclusive premium profile benefits.'
-              },
-              {
-                icon: Bell,
-                title: 'Priority Opportunities',
-                desc: 'Explore upcoming priority access and opportunities.'
-              },
-              {
-                icon: LockKeyhole,
-                title: 'More Possibilities',
-                desc: 'Access new premium capabilities as they become available.'
-              }
-            ].map((feature, index) => (
-              <motion.div
-                key={feature.title}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.08 }}
-                className="bg-white p-6 rounded-2xl border border-blue-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all"
+    <div className="min-h-screen bg-[#F4F7FE] pb-24">
+      <div className="bg-white px-4 py-4 flex items-center gap-4 border-b border-gray-100 sticky top-0 z-50">
+        <button onClick={() => navigate(-1)} className="p-2 bg-gray-50 rounded-full"><ArrowLeft size={20} /></button>
+        <h1 className="text-lg font-bold text-gray-900">Premium Plans</h1>
+      </div>
+      <div className="max-w-5xl mx-auto p-4">
+        <div className="flex justify-center mb-6">
+          <div className="inline-flex bg-white rounded-xl border border-gray-100 p-1 shadow-sm">
+            {['monthly', 'yearly'].map((option) => (
+              <button
+                key={option}
+                onClick={() => setBilling(option)}
+                className={`px-5 py-2 rounded-lg text-xs font-bold transition ${billing === option ? 'bg-[#00A3FF] text-white' : 'text-gray-600'}`}
               >
-                <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center mb-5">
-                  <feature.icon size={24} className="text-blue-600" />
-                </div>
-
-                <h3 className="font-extrabold text-lg mb-2">
-                  {feature.title}
-                </h3>
-
-                <p className="text-gray-500 text-sm leading-relaxed">
-                  {feature.desc}
-                </p>
-
-                <div className="mt-5 flex items-center gap-2 text-blue-600 text-xs font-bold">
-                  <LockKeyhole size={13} />
-                  COMING SOON
-                </div>
-              </motion.div>
+                {option === 'monthly' ? 'Monthly' : 'Yearly'}
+              </button>
             ))}
           </div>
         </div>
-
-        {/* Bottom CTA */}
-        <div className="mt-10 mb-12 bg-gradient-to-br from-[#031A4A] to-[#0055FF] rounded-3xl p-8 sm:p-12 text-center text-white relative overflow-hidden">
-          <div className="absolute -right-16 -top-16 w-56 h-56 bg-white/10 rounded-full blur-3xl" />
-
-          <div className="relative z-10">
-            <Crown size={38} className="mx-auto text-yellow-300 mb-5" />
-
-            <h2 className="text-2xl sm:text-3xl font-black mb-4">
-              Be Ready for What's Next.
-            </h2>
-
-            <p className="text-blue-100 text-sm max-w-lg mx-auto mb-8">
-              The next chapter of Nexora is coming.
-              Join us on this journey and experience the future of digital opportunities.
-            </p>
-
-            <button
-              onClick={() => navigate('/home')}
-              className="inline-flex items-center justify-center gap-2 bg-white text-[#031A4A] px-8 py-3.5 rounded-xl font-extrabold text-sm hover:bg-blue-50 transition active:scale-95"
-            >
-              <CheckCircle2 size={18} />
-              Continue Exploring Nexora
-            </button>
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {plans.map((plan) => {
+            const isCurrent = plan.key === currentPlan;
+            const isPremium = plan.key === 'premium';
+            const isPlus = plan.key === 'plus';
+            const price = billing === 'yearly' ? plan.priceYearly : plan.priceMonthly;
+            return (
+              <div key={plan.key} className={`relative bg-white rounded-3xl border-2 p-6 shadow-sm ${isPremium ? 'border-[#031A4A] shadow-xl' : isPlus ? 'border-[#00A3FF]' : 'border-gray-100'}`}>
+                {isPremium && <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-[#031A4A] text-white text-[10px] font-bold uppercase px-3 py-1 rounded-full">Most Popular</div>}
+                <div className={`w-11 h-11 rounded-xl mb-3 flex items-center justify-center ${isPremium ? 'bg-[#031A4A] text-yellow-300' : isPlus ? 'bg-[#00A3FF] text-white' : 'bg-gray-100 text-gray-600'}`}>
+                  {isPremium ? <Crown size={20} /> : isPlus ? <Star size={20} /> : <CheckCircle2 size={20} />}
+                </div>
+                <h2 className="text-xl font-bold text-gray-900">{plan.name}</h2>
+                <div className="mb-5 mt-4">
+                  <span className="text-4xl font-extrabold text-gray-900">NPR {price}</span>
+                  <span className="text-sm text-gray-500 ml-1">/{billing === 'yearly' ? 'year' : 'month'}</span>
+                </div>
+                <ul className="space-y-2 mb-6">
+                  {(plan.features || []).map((feature, index) => {
+                    const Icon = featureIcons[feature] || CheckCircle2;
+                    return (
+                      <li key={index} className="flex items-start gap-2 text-xs text-gray-700">
+                        <Icon size={14} className="shrink-0 mt-0.5 text-[#00A3FF]" />
+                        <span>{feature}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {isCurrent ? (
+                  <button disabled className="w-full py-3 rounded-xl text-sm font-bold bg-gray-100 text-gray-500">Current Plan</button>
+                ) : plan.key === 'free' ? (
+                  <button disabled className="w-full py-3 rounded-xl text-sm font-bold bg-gray-100 text-gray-400">Always Available</button>
+                ) : (
+                  <button
+                    onClick={() => subscribe(plan.key)}
+                    disabled={false}
+                    className={`w-full py-3 rounded-xl text-sm font-bold text-white flex items-center justify-center gap-2 disabled:opacity-60 ${isPremium ? 'bg-[#031A4A]' : 'bg-[#00A3FF]'}`}
+                  >
+                    Upgrade to {plan.name}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
-
-        {/* Footer */}
-        <div className="text-center pb-8">
-          <h3 className="font-black tracking-[0.2em] text-lg">
-            NEXORA
-          </h3>
-          <p className="text-gray-400 text-xs mt-2">
-            By Riseup-Tech Software Company
-          </p>
-          <p className="text-gray-400 text-[10px] mt-3">
-            You Grow. We Manage.
-          </p>
-        </div>
-
       </div>
     </div>
   );

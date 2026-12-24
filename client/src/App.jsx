@@ -55,6 +55,8 @@ const WalletLinked = lazy(() => import('./pages/WalletLinked'));
 const PromotePage = lazy(() => import('./pages/PromotePage'));
 const PromotePayPage = lazy(() => import('./pages/PromotePayPage'));
 const PromoteKhaltiReturn = lazy(() => import('./pages/PromoteKhaltiReturn'));
+const UserDashboard = lazy(() => import('./pages/UserDashboard'));
+const PlanPayment = lazy(() => import('./pages/PlanPayment'));
 
 function PageLoader() {
   return (
@@ -133,6 +135,8 @@ function AppRoutes() {
           <Route path="/settings/nexon-memory" element={<NexonMemorySettings />} />
           <Route path="/network" element={<Network />} />
           <Route path="/premium" element={<Premium />} />
+          <Route path="/premium/pay" element={<PlanPayment />} />
+          <Route path="/dashboard" element={<UserDashboard />} />
           <Route path="/profile/:identifier" element={<ProfileView />} />
           <Route path="/wallet" element={<Wallet />} />
           <Route path="/job/:id/apply" element={<ApplyJob />} />

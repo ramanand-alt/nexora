@@ -1,11 +1,18 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const { requireAdmin, requireSuperAdmin } = require('../middleware/adminAuth');
 const User = require('../models/User');
 const Business = require('../models/Business');
 const Post = require('../models/Post');
 const Feedback = require('../models/Feedback');
+const Job = require('../models/Job');
+const Event = require('../models/Event');
+const Application = require('../models/Application');
+const EventRegistration = require('../models/EventRegistration');
+const EventScore = require('../models/EventScore');
+const adminPricing = require('../controllers/adminPricingController');
 const {
   listFeedback,
   updateFeedbackPriority,
@@ -30,7 +37,12 @@ router.get('/stats', requireAdmin, async (req, res) => {
       totalPosts,
       totalFeedback,
       newFeedback,
-      blockedUsers
+      blockedUsers,
+      totalJobs,
+      totalInternships,
+      totalEvents,
+      totalEventsPublished,
+      totalApplications
     ] = await Promise.all([
       User.countDocuments(regularUserFilter),
       Business.countDocuments(),
@@ -39,7 +51,12 @@ router.get('/stats', requireAdmin, async (req, res) => {
       Post.countDocuments(),
       Feedback.countDocuments(),
       Feedback.countDocuments({ status: 'New' }),
-      User.countDocuments({ ...regularUserFilter, isBlocked: true })
+      User.countDocuments({ ...regularUserFilter, isBlocked: true }),
+      Job.countDocuments({ type: 'Job' }),
+      Job.countDocuments({ type: 'Internship' }),
+      Event.countDocuments(),
+      Event.countDocuments({ status: 'Published' }),
+      Application.countDocuments()
     ]);
 
     const profileFields = [
@@ -205,7 +222,12 @@ router.get('/stats', requireAdmin, async (req, res) => {
       totalShares: engagement.totalShares,
       recentUsers,
       recentBusinesses,
-      recentFeedback
+      recentFeedback,
+      totalJobs,
+      totalInternships,
+      totalEvents,
+      totalEventsPublished,
+      totalApplications
     });
   } catch (err) {
     console.error('Stats error:', err);
@@ -317,6 +339,198 @@ router.put('/feedback/:id/priority', requireAdmin, updateFeedbackPriority);
 router.put('/feedback/:id/accept', requireAdmin, acceptFeedback);
 router.put('/feedback/:id/reject', requireAdmin, rejectFeedback);
 router.put('/feedback/:id/already-reported', requireAdmin, alreadyReportedFeedback);
+router.get('/plans', requireAdmin, adminPricing.getPlans);
+router.put('/plans/:key', requireAdmin, adminPricing.updatePlan);
+router.get('/pricing', requireAdmin, adminPricing.getPricing);
+router.put('/pricing/:key', requireAdmin, adminPricing.updatePricing);
+router.get('/jobs', requireAdmin, async (req, res) => {
+  try {
+    const { type = '', status = '', q = '' } = req.query;
+    const filter = {};
+    if (type) filter.type = type;
+    if (status) filter.status = status;
+    if (q) {
+      const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ title: rx }, { description: rx }, { location: rx }];
+    }
+    const jobs = await Job.find(filter)
+      .populate('business', 'brandName legalName logoUrl status')
+      .sort({ createdAt: -1 })
+      .limit(300)
+      .lean();
+    const ids = jobs.map((job) => job._id);
+    const appCounts = ids.length ? await Application.aggregate([
+      { $match: { job: { $in: ids } } },
+      {
+        $group: {
+          _id: '$job',
+          count: { $sum: 1 },
+          accepted: {
+            $sum: { $cond: [{ $eq: ['$status', 'Accepted'] }, 1, 0] },
+          },
+        },
+      },
+    ]) : [];
+    const countMap = new Map(appCounts.map((item) => [String(item._id), item]));
+    return res.json(jobs.map((job) => ({
+      ...job,
+      applicationCount: countMap.get(String(job._id))?.count || 0,
+      acceptedCount: countMap.get(String(job._id))?.accepted || 0,
+    })));
+  } catch (err) {
+    console.error('admin listJobs error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/jobs/:id', requireAdmin, async (req, res) => {
+  try {
+    const job = await Job.findById(req.params.id)
+      .populate('business', 'brandName legalName logoUrl companyEmail contactNumber')
+      .lean();
+    if (!job) return res.status(404).json({ error: 'Job not found' });
+    const applications = await Application.find({ job: job._id })
+      .populate('applicant', 'name email occupation profileImageUrl')
+      .sort({ createdAt: -1 })
+      .lean();
+    return res.json({ job, applications });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/jobs/:id/status', requireAdmin, async (req, res) => {
+  try {
+    const { status } = req.body || {};
+    if (!['Open', 'Closed'].includes(status)) {
+      return res.status(400).json({ error: 'Status must be Open or Closed' });
+    }
+    const job = await Job.findByIdAndUpdate(
+      req.params.id,
+      { $set: { status } },
+      { new: true }
+    );
+    if (!job) return res.status(404).json({ error: 'Job not found' });
+    return res.json({ success: true, status: job.status });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/jobs/:id', requireAdmin, async (req, res) => {
+  try {
+    const deleted = await Job.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ error: 'Job not found' });
+    await Application.deleteMany({ job: deleted._id });
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/events', requireAdmin, async (req, res) => {
+  try {
+    const { status = '', type = '', q = '' } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+    if (type) filter.eventType = type;
+    if (q) {
+      const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+      filter.$or = [{ title: rx }, { description: rx }, { tags: rx }];
+    }
+    const events = await Event.find(filter)
+      .populate('business', 'brandName legalName logoUrl status')
+      .sort({ createdAt: -1 })
+      .limit(300)
+      .lean();
+    const ids = events.map((event) => event._id);
+    const regCounts = ids.length ? await EventRegistration.aggregate([
+      { $match: { event: { $in: ids } } },
+      {
+        $group: {
+          _id: '$event',
+          count: { $sum: 1 },
+          approved: {
+            $sum: { $cond: [{ $eq: ['$status', 'Approved'] }, 1, 0] },
+          },
+        },
+      },
+    ]) : [];
+    const countMap = new Map(regCounts.map((item) => [String(item._id), item]));
+    return res.json(events.map((event) => ({
+      ...event,
+      registrationCount: countMap.get(String(event._id))?.count || 0,
+      approvedCount: countMap.get(String(event._id))?.approved || 0,
+    })));
+  } catch (err) {
+    console.error('admin listEvents error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.get('/events/:id', requireAdmin, async (req, res) => {
+  try {
+    const event = await Event.findById(req.params.id)
+      .populate('business', 'brandName legalName logoUrl companyEmail contactNumber')
+      .populate('judges.user', 'name email profileImageUrl')
+      .lean();
+    if (!event) return res.status(404).json({ error: 'Event not found' });
+    const registrations = await EventRegistration.find({ event: event._id })
+      .populate('user', 'name email profileImageUrl')
+      .sort({ createdAt: -1 })
+      .lean();
+    return res.json({ event, registrations });
+  } catch (err) {
+    console.error('[admin/upload-signature] ERROR:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+router.delete('/events/:id', requireAdmin, async (req, res) => {
+  try {
+    const deleted = await Event.findByIdAndDelete(req.params.id);
+    if (!deleted) return res.status(404).json({ error: 'Event not found' });
+    await EventRegistration.deleteMany({ event: deleted._id });
+    await EventScore.deleteMany({ event: deleted._id });
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+router.get('/qr-config', requireAdmin, adminPricing.getQrConfig);
+router.put('/qr-config', requireAdmin, adminPricing.updateQrConfig);
+router.get('/payment-requests', requireAdmin, adminPricing.listPaymentRequests);
+router.get('/payment-requests/:id', requireAdmin, adminPricing.getPaymentRequest);
+router.put('/payment-requests/:id/approve', requireAdmin, adminPricing.approvePaymentRequest);
+router.put('/payment-requests/:id/reject', requireAdmin, adminPricing.rejectPaymentRequest);
+router.post('/upload-signature', requireAdmin, (req, res) => {
+  try {
+    const folder = typeof req.body?.folder === 'string' && req.body.folder
+      ? req.body.folder
+      : 'nexora_qr';
+    if (folder !== 'nexora_qr') {
+      return res.status(400).json({ error: 'Invalid upload folder' });
+    }
+    if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) {
+      console.error('[admin/upload-signature] Missing Cloudinary environment variables');
+      return res.status(500).json({ error: 'Cloudinary is not configured on the server' });
+    }
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = crypto
+      .createHash('sha1')
+      .update(`folder=${folder}&timestamp=${timestamp}${process.env.CLOUDINARY_API_SECRET}`)
+      .digest('hex');
+    return res.json({
+      apiKey: process.env.CLOUDINARY_API_KEY,
+      cloudName: process.env.CLOUDINARY_CLOUD_NAME,
+      folder,
+      signature,
+      timestamp,
+    });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
 
 // Create a new admin (role must be 'admin' — only bootstrapping creates superadmins)
 router.post('/admins', ...requireSuperAdmin, async (req, res) => {

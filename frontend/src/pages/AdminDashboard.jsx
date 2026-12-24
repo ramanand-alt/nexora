@@ -3,7 +3,7 @@ import { useNavigate, Link, Outlet, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, Users, Building2, LogOut, ShieldCheck, ShieldAlert,
-  UserCog, MessageSquare, Menu, X, User,
+  UserCog, MessageSquare, Menu, X, User, DollarSign, Receipt, QrCode, Briefcase,
 } from 'lucide-react';
 
 const ITEM_SIZE = 56;
@@ -36,10 +36,14 @@ export default function AdminDashboard() {
     { icon: LayoutDashboard, label: 'Overview', path: '/dashboard' },
     { icon: Users, label: 'Users', path: '/dashboard/users' },
     { icon: Building2, label: 'Businesses', path: '/dashboard/businesses' },
+    { icon: Briefcase, label: 'Opportunities', path: '/dashboard/opportunities' },
     ...(isSuperAdmin
       ? [{ icon: UserCog, label: 'Admins', path: '/dashboard/admins' }]
       : []),
     { icon: MessageSquare, label: 'Feedback', path: '/dashboard/feedback' },
+    { icon: DollarSign, label: 'Pricing', path: '/dashboard/pricing' },
+    { icon: Receipt, label: 'Payments', path: '/dashboard/payments' },
+    { icon: QrCode, label: 'QR Setup', path: '/dashboard/qr' },
     { icon: User, label: 'Profile', path: '/dashboard/profile' }, // Link to user profile page
   ];
 

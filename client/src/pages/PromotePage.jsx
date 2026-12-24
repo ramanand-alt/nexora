@@ -15,19 +15,7 @@ const CTA_OPTIONS = [
   ['message', 'Message'], ['visit_website', 'Visit Website'], ['register', 'Register'],
 ];
 const LOCATIONS = ['Nepal', 'Kathmandu', 'Pokhara', 'Lalitpur', 'Bhaktapur', 'Chitwan', 'Butwal', 'Dharan', 'Birgunj'];
-const BASE_PRICE_PER_DAY = 100;
-const DISCOUNT_PERCENT = 20;
-const VAT_PERCENT = 13;
-const MIN_DAYS = 2;
-const MAX_DAYS = 30;
 const money = (value) => `NPR ${value.toLocaleString('en-NP', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
-function calcPrice(days) {
-  const original = BASE_PRICE_PER_DAY * days;
-  const afterDiscount = original * (1 - DISCOUNT_PERCENT / 100);
-  const vatAmount = afterDiscount * VAT_PERCENT / 100;
-  return { original, discountAmount: original - afterDiscount, taxable: afterDiscount, vatAmount, total: afterDiscount + vatAmount };
-}
 
 export default function PromotePage() {
   const navigate = useNavigate();
@@ -40,6 +28,12 @@ export default function PromotePage() {
   const [business, setBusiness] = useState(null);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [pricing, setPricing] = useState({
+    dailyBudget: 100,
+    minDays: 2,
+    maxDays: 30,
+    totalCost: 0,
+  });
   const [form, setForm] = useState({
     goal: 'applications', headline: '', body: '', ctaType: 'apply_now', ctaUrl: '', ctaValue: '',
     locations: ['Nepal'], ageMin: 18, ageMax: 65, days: 7,
@@ -64,6 +58,19 @@ export default function PromotePage() {
       .finally(() => setLoading(false));
   }, [itemType, itemId, token]);
 
+  useEffect(() => {
+    if (!token) return;
+    api.promoteEstimate(itemType, Number(form.days), token)
+      .then((result) => setPricing((current) => ({
+        ...current,
+        dailyBudget: Number(result.dailyBudget) || current.dailyBudget,
+        minDays: Number(result.minDays) || current.minDays,
+        maxDays: Number(result.maxDays) || current.maxDays,
+        totalCost: Number(result.totalCost) || 0,
+      })))
+      .catch(() => {});
+  }, [itemType, form.days, token]);
+
   const setField = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
   const toggleLocation = (location) => setForm((current) => ({
     ...current,
@@ -71,7 +78,6 @@ export default function PromotePage() {
       ? current.locations.filter((value) => value !== location)
       : [...current.locations, location],
   }));
-  const price = calcPrice(form.days);
 
   const submitDraft = async () => {
     setError('');
@@ -90,7 +96,7 @@ export default function PromotePage() {
         goal: form.goal,
         audience: { locations: form.locations, ageMin: Number(form.ageMin), ageMax: Number(form.ageMax) },
         days: Number(form.days),
-        dailyBudget: BASE_PRICE_PER_DAY,
+        dailyBudget: pricing.dailyBudget,
         schedule: { mode: form.scheduleMode, businessHoursStart: form.businessHoursStart, businessHoursEnd: form.businessHoursEnd },
       }, token);
       navigate(`/business/promote/pay/${result.promotionId}`);
@@ -142,19 +148,17 @@ export default function PromotePage() {
         <section className="space-y-4 rounded-2xl border border-gray-100 bg-white p-5">
           <h2 className="flex items-center gap-2 text-sm font-bold"><Calculator size={16} className="text-[#00A3FF]" /> Pricing & Duration</h2>
           <div className="flex items-end justify-between"><label className="text-xs font-bold text-gray-700">Duration</label><div className="text-2xl font-extrabold text-[#00A3FF]">{form.days} <span className="text-xs text-gray-500">days</span></div></div>
-          <input type="range" min={MIN_DAYS} max={MAX_DAYS} step={1} value={form.days} onChange={(event) => setForm((current) => ({ ...current, days: Number(event.target.value) }))} className="w-full accent-[#00A3FF]" />
-          <div className="flex justify-between text-[10px] text-gray-500"><span>{MIN_DAYS} days · Minimum</span><span>{MAX_DAYS} days · Maximum</span></div>
+          <input type="range" min={pricing.minDays} max={pricing.maxDays} step={1} value={form.days} onChange={(event) => setForm((current) => ({ ...current, days: Number(event.target.value) }))} className="w-full accent-[#00A3FF]" />
+          <div className="flex justify-between text-[10px] text-gray-500"><span>{pricing.minDays} days · Minimum</span><span>{pricing.maxDays} days · Maximum</span></div>
           <div className="flex flex-wrap gap-1.5">{[2, 3, 7, 15, 30].map((days) => <button type="button" key={days} onClick={() => setForm((current) => ({ ...current, days }))} className={`rounded-lg border px-3 py-1.5 text-xs font-bold ${form.days === days ? 'border-[#00A3FF] bg-blue-50 text-[#00A3FF]' : 'border-gray-200 text-gray-600'}`}>{days} Days</button>)}</div>
 
           <div><p className="mb-2 text-xs font-bold text-gray-700">Schedule</p><div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => setForm((current) => ({ ...current, scheduleMode: 'continuous' }))} className={`rounded-xl border py-2.5 text-xs font-bold ${form.scheduleMode === 'continuous' ? 'border-[#00A3FF] bg-blue-50 text-[#00A3FF]' : 'border-gray-200'}`}>Continuous</button><button type="button" onClick={() => setForm((current) => ({ ...current, scheduleMode: 'business_hours' }))} className={`rounded-xl border py-2.5 text-xs font-bold ${form.scheduleMode === 'business_hours' ? 'border-[#00A3FF] bg-blue-50 text-[#00A3FF]' : 'border-gray-200'}`}>Business Hours Only</button></div></div>
           {form.scheduleMode === 'business_hours' && <div className="grid grid-cols-2 gap-3"><label className="text-[10px] font-bold text-gray-500">Start<input type="time" value={form.businessHoursStart} onChange={setField('businessHoursStart')} className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm" /></label><label className="text-[10px] font-bold text-gray-500">End<input type="time" value={form.businessHoursEnd} onChange={setField('businessHoursEnd')} className="mt-1 w-full rounded-xl border border-gray-200 px-3 py-2 text-sm" /></label></div>}
 
           <div className="space-y-2 rounded-xl bg-gray-50 p-4 text-sm">
-            <div className="flex justify-between"><span className="text-gray-600">Base price/day</span><span className="font-bold">{money(BASE_PRICE_PER_DAY)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-600">Base × {form.days} days</span><span className="font-bold">{money(price.original)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-600">Discount ({DISCOUNT_PERCENT}%)</span><span className="font-bold text-emerald-600">− {money(price.discountAmount)}</span></div>
-            <div className="flex justify-between"><span className="text-gray-600">VAT ({VAT_PERCENT}%)</span><span className="font-bold">{money(price.vatAmount)}</span></div>
-            <div className="flex justify-between border-t border-gray-200 pt-2"><span className="font-bold">Total</span><span className="text-xl font-extrabold text-[#00A3FF]">{money(price.total)}</span></div>
+            <div className="flex justify-between"><span className="text-gray-600">Base price/day</span><span className="font-bold">{money(pricing.dailyBudget)}</span></div>
+            <div className="flex justify-between"><span className="text-gray-600">Base × {form.days} days</span><span className="font-bold">{money(pricing.dailyBudget * form.days)}</span></div>
+            <div className="flex justify-between border-t border-gray-200 pt-2"><span className="font-bold">Estimated total</span><span className="text-xl font-extrabold text-[#00A3FF]">{money(pricing.totalCost)}</span></div>
           </div>
         </section>
 

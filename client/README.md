@@ -3,7 +3,7 @@
 \<p align="center">
 &#x20; \<strong>Your World. Your Opportunities.\</strong>
 &#x20; \<br/>
-&#x20; \<strong>By Riseup-Tech Software Company Pvt. Ltd.\</strong>
+&#x20; \<strong>By Riseup-Tech Software Company\</strong>
 \</p>
 
 \<p align="center">
@@ -294,7 +294,7 @@ When contributing to the frontend:
 
 ## 🏢 Developed By
 
-**Riseup-Tech Software Company Pvt. Ltd.**
+**Riseup-Tech Software Company.**
 
 Website: [https://www.riseuptech.com.np](https://www.riseuptech.com.np)
 
@@ -304,7 +304,7 @@ LinkedIn: [https://www.linkedin.com/company/riseup-tech-2025/](https://www.linke
 
 ## 📄 License
 
-Copyright © 2026 Riseup-Tech Software Company Pvt. Ltd.
+Copyright © 2026 Riseup-Tech Software Company.
 
 All rights reserved.
 
@@ -312,4 +312,4 @@ This project is proprietary software. No redistribution, modification, or commer
 
 ---
 
-\<p align="center">   \<strong>NEXORA FRONTEND\</strong>   \<br/>   Your World. Your Opportunities.   \<br/>\<br/>   Developed with ❤️ by Riseup-Tech Software Company Pvt. Ltd. \</p>
+\<p align="center">   \<strong>NEXORA FRONTEND\</strong>   \<br/>   Your World. Your Opportunities.   \<br/>\<br/>   Developed with ❤️ by Riseup-Tech Software Company. \</p>

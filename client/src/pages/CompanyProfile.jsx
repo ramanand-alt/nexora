@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft, Building2, MapPin, Users, Globe, Mail, Phone,
   Calendar, ExternalLink, CheckCircle2, Share2,
-  BriefcaseBusiness, Clock, Layers, Briefcase,
+  BriefcaseBusiness, Clock, Layers, Briefcase, Zap,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import PostCard from '../components/PostCard';
@@ -173,6 +173,11 @@ export default function CompanyProfile() {
                 <CheckCircle2 size={12} /> Verified Company
               </p>
               <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mt-1 truncate">{displayName}</h1>
+              {business.boosted && (!business.boostedUntil || new Date(business.boostedUntil) > new Date()) && (
+                <span className="inline-flex items-center gap-1 mt-1 text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-full">
+                  <Zap size={10} /> Boosted
+                </span>
+              )}
               {business.legalName && business.legalName !== displayName && (
                 <p className="text-xs text-gray-500 mt-0.5 truncate">{business.legalName}</p>
               )}

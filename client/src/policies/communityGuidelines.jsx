@@ -299,7 +299,7 @@ export default {
         <p className="mt-3 text-sm font-semibold text-gray-900">
           Let's make Nexora a safe, respectful, and valuable digital community.
         </p>
-        <p className="mt-3 text-xs text-gray-500">— Team Nexora · Riseup-Tech Software Company Pvt. Ltd.</p>
+        <p className="mt-3 text-xs text-gray-500">— Team Nexora · Riseup-Tech Software Company.</p>
       </div>
 
       <P>

@@ -33,8 +33,29 @@ export default function WalletKhaltiReturn() {
     api.khaltiVerify(pidx, token)
       .then(async (res) => {
         if (res?.success) {
-          setStatus('success');
-          setMessage(`Added ${res.amount} NXC to your wallet.`);
+          let pendingPlan = null;
+          try {
+            pendingPlan = JSON.parse(sessionStorage.getItem('pending_plan_payment') || 'null');
+          } catch {}
+          if (pendingPlan) {
+            try {
+              await api.subscribePlan({
+                planKey: pendingPlan.planKey,
+                billing: pendingPlan.billing,
+                paymentMethod: 'khalti',
+              }, token);
+              sessionStorage.removeItem('pending_plan_payment');
+              setStatus('success');
+              setMessage('Khalti payment completed and your plan is now active.');
+            } catch (err) {
+              setStatus('failed');
+              setMessage(err.message || 'Payment completed but plan activation failed');
+              return;
+            }
+          } else {
+            setStatus('success');
+            setMessage(`Added ${res.amount} NXC to your wallet.`);
+          }
           try {
             const me = await api.me(token);
             if (me?.user) {

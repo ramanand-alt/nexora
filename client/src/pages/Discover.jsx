@@ -125,22 +125,30 @@ export default function Discover() {
 
   // Scroll listener: hide header on scroll down, show on scroll up
   useEffect(() => {
+    const THRESHOLD = 60;
+    const HYSTERESIS = 20;
+    let ticking = false;
+
     const handleScroll = () => {
-      const currentY = window.scrollY;
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const currentY = window.scrollY;
 
-      if (Math.abs(currentY - lastScrollY.current) < 8) return;
+        if (!hideHeader && currentY > 100 && currentY - lastScrollY.current > THRESHOLD) {
+          setHideHeader(true);
+        } else if (hideHeader && lastScrollY.current - currentY > HYSTERESIS) {
+          setHideHeader(false);
+        }
 
-      if (currentY > lastScrollY.current && currentY > 80) {
-        setHideHeader(true);
-      } else {
-        setHideHeader(false);
-      }
-      lastScrollY.current = currentY;
+        lastScrollY.current = currentY;
+        ticking = false;
+      });
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
+  }, [hideHeader]);
 
   const handleSearch = async (e) => {
     const query = e.target.value;
@@ -453,10 +461,10 @@ export default function Discover() {
   return (
     <div className="min-h-screen bg-[#F4F7FE] pb-24 font-sans">
 
-      {/* HEADER — collapses on scroll down */}
+      {/* HEADER — sticky, hides via transform (no layout shift) */}
       <div
-        className={`transition-all duration-300 ease-out overflow-hidden ${
-          hideHeader ? 'max-h-0 opacity-0' : 'max-h-[220px] opacity-100'
+        className={`sticky top-0 z-30 transition-transform duration-300 ease-out will-change-transform ${
+          hideHeader ? '-translate-y-full' : 'translate-y-0'
         }`}
       >
         <div className="bg-gradient-to-br from-[#031A4A] via-[#0A1C4F] to-[#0055FF] rounded-b-[40px] pt-12 pb-4 px-5 relative overflow-hidden shadow-lg">
@@ -508,10 +516,10 @@ export default function Discover() {
           </div>
         )}
 
-        {/* STICKY SEARCH + TABS — slides up out of view on scroll down */}
+        {/* STICKY SEARCH + TABS — pins below the header, then moves to top */}
         <div
           className={`sticky z-40 -mx-4 lg:-mx-8 px-4 lg:px-8 pt-4 pb-3 bg-[#F4F7FE]/95 backdrop-blur-md transition-all duration-300 ease-out ${
-            hideHeader ? 'top-[-220px] opacity-0 pointer-events-none' : 'top-0 opacity-100'
+            hideHeader ? 'top-0' : 'top-[150px] lg:top-[180px]'
           }`}
         >
           {/* <UnifiedSearchResults /> */}

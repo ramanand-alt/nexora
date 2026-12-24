@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Cropper from 'react-easy-crop';
 import {
   ArrowLeft, Mail, MapPin, Calendar, GraduationCap, Globe, Building2, Camera,
-  ShieldCheck, Settings, Crown, Code2,
+  Settings, Crown, Code2,
   Edit3, X, Loader2, Save, Briefcase, Link as LinkIcon,
   Eye, LayoutDashboard, User, BookmarkCheck, Plus, Star,
   BriefcaseBusiness, Clock, CheckCircle, XCircle, Wallet, Menu, Users,
@@ -12,6 +12,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import PostCard from '../components/PostCard';
+import NameWithBadge from '../components/NameWithBadge';
 import { profileUrl } from '../lib/profileUrl';
 
 const fadeInUp = { hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.4 } } };
@@ -215,6 +216,10 @@ export default function Profile() {
   };
 
   if (!localUser) return null;
+
+  const isPremiumPlan =
+    localUser.plan === 'premium' &&
+    (!localUser.planExpiresAt || new Date(localUser.planExpiresAt) > new Date());
 
   const profile = {
     ...localUser,
@@ -438,6 +443,15 @@ export default function Profile() {
               <Edit3 size={14} />
               <span>Edit Profile</span>
             </button>
+            {isPremiumPlan && (
+              <button
+                onClick={() => navigate('/dashboard')}
+                title="Dashboard"
+                className="w-9 h-9 rounded-full bg-black/40 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white hover:bg-black/60 transition"
+              >
+                <LayoutDashboard size={16} />
+              </button>
+            )}
             <button
               onClick={() => navigate('/settings')}
               aria-label="Settings"
@@ -510,6 +524,11 @@ export default function Profile() {
                   <button onClick={() => { setIsMobileMenuOpen(false); navigate('/premium'); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
                     <Crown size={18} className="text-[#FFD700]" /><span>Go Premium</span>
                   </button>
+                  {isPremiumPlan && (
+                    <button onClick={() => { setIsMobileMenuOpen(false); navigate('/dashboard'); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
+                      <LayoutDashboard size={18} className="text-[#00A3FF]" /><span>Dashboard</span>
+                    </button>
+                  )}
                   <button onClick={() => { setIsMobileMenuOpen(false); navigate('/settings'); }} className="w-full flex items-center gap-3 px-3 py-3 rounded-xl text-white text-sm font-semibold hover:bg-white/10 transition">
                     <Settings size={18} className="text-[#00A3FF]" /><span>Settings and Privacy</span>
                   </button>
@@ -565,8 +584,11 @@ export default function Profile() {
 
             <div className="flex-1 min-w-0 pb-1">
               <h1 className="text-base sm:text-2xl font-bold text-gray-900 flex items-center gap-1.5 min-w-0">
-                <span className="truncate">{profile.name}</span>
-                <ShieldCheck size={15} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0" />
+                <NameWithBadge
+                  name={profile.name}
+                  plan={profile.plan}
+                  className="font-bold"
+                />
               </h1>
               {profile.username && (
                 <p className="mt-0.5 truncate text-xs text-gray-500">@{profile.username}</p>

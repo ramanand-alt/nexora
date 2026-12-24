@@ -54,6 +54,13 @@ const userSchema = new mongoose.Schema(
     },
 
     coins: { type: Number, default: 0 },
+    plan: {
+      type: String,
+      enum: ['free', 'plus', 'premium'],
+      default: 'free',
+    },
+    planExpiresAt: { type: Date, default: null },
+    planStartedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

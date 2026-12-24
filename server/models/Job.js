@@ -32,6 +32,8 @@ const jobSchema = new mongoose.Schema({
   shares: { type: Number, default: 0 },
 
   status: { type: String, enum: ['Open', 'Closed'], default: 'Open' },
+  promoted: { type: Boolean, default: false },
+  promotedUntil: { type: Date, default: null },
 }, { timestamps: true });
 
 module.exports = mongoose.models.Job || mongoose.model('Job', jobSchema);

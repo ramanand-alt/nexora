@@ -37,6 +37,16 @@ async function request(path, { method = 'GET', body, token, formData, signal } =
 }
 
 export const api = {
+  getPlans: (token) => request('/api/plans', { token }),
+  getMyPlan: (token) => request('/api/plans/my', { token }),
+  subscribePlan: (data, token) =>
+    request('/api/plans/subscribe', { method: 'POST', body: data, token }),
+  initiatePlanQr: (data, token) =>
+    request('/api/plans/initiate-qr', { method: 'POST', body: data, token }),
+  submitQrReceipt: (data, token) =>
+    request('/api/plans/qr-receipt', { method: 'POST', body: data, token }),
+  planPaymentStatus: (id, token) =>
+    request(`/api/plans/payment-status/${id}`, { token }),
   requestOTP: (email, mobile) => request('/api/auth/request-otp', { method: 'POST', body: { email, mobile } }),
   verifyOTP: (email, otp) => request('/api/auth/verify-otp', { method: 'POST', body: { email, otp } }),
   signup: (payload) => request('/api/auth/signup', { method: 'POST', body: payload }),
@@ -227,8 +237,8 @@ export const api = {
     }),
   promotePreview: (type, id, token) =>
     request(`/api/social/promote/preview?type=${encodeURIComponent(type)}&id=${encodeURIComponent(id)}`, { token }),
-  promoteEstimate: (dailyBudget, durationDays, token) =>
-    request('/api/social/promote/estimate', { method: 'POST', body: { dailyBudget, durationDays }, token }),
+  promoteEstimate: (itemType, durationDays, token) =>
+    request('/api/social/promote/estimate', { method: 'POST', body: { itemType, durationDays }, token }),
   promoteDraft: (data, token) =>
     request('/api/social/promote/draft', { method: 'POST', body: data, token }),
   payPromotion: (promotionId, paymentMethod, token) =>

@@ -4,6 +4,8 @@ import { ArrowLeft, UserPlus, UserCheck, Users, HeartHandshake } from 'lucide-re
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import { profileUrl } from '../lib/profileUrl';
+import { getUserAvatar } from '../lib/avatar';
+import NameWithBadge from '../components/NameWithBadge';
 
 export default function Network() {
   const { user } = useAuth();
@@ -61,14 +63,22 @@ export default function Network() {
 
     return users.map((u) => (
       <div key={u._id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
-        <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(profileUrl(u))}>
-          <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${u.name}`} className="w-12 h-12 rounded-full bg-gray-50" />
-          <div>
-            <h4 className="text-sm font-bold text-gray-900">{u.name}</h4>
-            <p className="text-xs text-gray-500">{u.occupation || 'Member'}</p>
+        <div className="flex items-center gap-3 cursor-pointer min-w-0" onClick={() => navigate(profileUrl(u))}>
+          <img
+            src={getUserAvatar(u)}
+            alt={u.name}
+            className="w-12 h-12 rounded-full bg-gray-50 object-cover shrink-0"
+          />
+          <div className="min-w-0">
+            <NameWithBadge
+              name={u.name}
+              plan={u.plan}
+              className="text-sm font-bold text-gray-900"
+            />
+            <p className="text-xs text-gray-500 truncate">{u.occupation || 'Member'}</p>
           </div>
         </div>
-        <button onClick={() => navigate(profileUrl(u))} className="text-xs font-bold px-4 py-1.5 rounded-full bg-blue-50 text-[#00A3FF] hover:bg-blue-100 transition">
+        <button onClick={() => navigate(profileUrl(u))} className="text-xs font-bold px-4 py-1.5 rounded-full bg-blue-50 text-[#00A3FF] hover:bg-blue-100 transition shrink-0 ml-2">
           View Profile
         </button>
       </div>
@@ -120,14 +130,22 @@ export default function Network() {
                 <div className="space-y-3">
                   {data.suggestions.map((s) => (
                     <div key={s._id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center justify-between">
-                      <div className="flex items-center gap-3 cursor-pointer" onClick={() => navigate(profileUrl(s))}>
-                        <img src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${s.name}`} className="w-12 h-12 rounded-full bg-gray-50" />
-                        <div>
-                          <h4 className="text-sm font-bold text-gray-900">{s.name}</h4>
-                          <p className="text-[10px] text-gray-500">{s.mutualCount} mutual connections</p>
+                      <div className="flex items-center gap-3 cursor-pointer min-w-0" onClick={() => navigate(profileUrl(s))}>
+                        <img
+                          src={getUserAvatar(s)}
+                          alt={s.name}
+                          className="w-12 h-12 rounded-full bg-gray-50 object-cover shrink-0"
+                        />
+                        <div className="min-w-0">
+                          <NameWithBadge
+                            name={s.name}
+                            plan={s.plan}
+                            className="text-sm font-bold text-gray-900"
+                          />
+                          <p className="text-[10px] text-gray-500 truncate">{s.mutualCount} mutual connections</p>
                         </div>
                       </div>
-                      <button onClick={() => handleFollowSuggestion(s._id)} className="text-xs font-bold px-4 py-1.5 rounded-full bg-[#00A3FF] text-white hover:bg-blue-600 transition">
+                      <button onClick={() => handleFollowSuggestion(s._id)} className="text-xs font-bold px-4 py-1.5 rounded-full bg-[#00A3FF] text-white hover:bg-blue-600 transition shrink-0 ml-2">
                         Follow
                       </button>
                     </div>

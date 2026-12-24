@@ -71,6 +71,8 @@ const eventSchema = new mongoose.Schema({
   }],
   resultsPublished: { type: Boolean, default: false },
   resultsPublishedAt: Date,
+  promoted: { type: Boolean, default: false },
+  promotedUntil: { type: Date, default: null },
 }, { timestamps: true });
 
 eventSchema.index({ business: 1, status: 1 });

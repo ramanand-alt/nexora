@@ -5,14 +5,20 @@ const Job = require('../models/Job');
 const Event = require('../models/Event');
 const Post = require('../models/Post');
 const User = require('../models/User');
+const Pricing = require('../models/Pricing');
+const PaymentRequest = require('../models/PaymentRequest');
 const { getBusinessAccess, hasPermission } = require('../utils/businessAccess');
 const { requestKhalti, getKhaltiErrorResponse } = require('../utils/khalti');
 
-const FIXED_DAILY_BUDGET = 100;
-const FIXED_DISCOUNT_PERCENT = 20;
-const FIXED_VAT_PERCENT = 13;
-const FIXED_MIN_DAYS = 2;
-const FIXED_MAX_DAYS = 30;
+const pricingKeyMap = {
+  job: 'job_promotion',
+  event: 'event_promotion',
+  business: 'business_promotion',
+};
+
+async function getPromotionPricing(itemType) {
+  return Pricing.findOne({ key: pricingKeyMap[itemType], active: true });
+}
 
 async function getOwnedBusiness(userId) {
   return Business.findOne({ owner: userId }).select('_id brandName legalName logoUrl bannerUrl description');
@@ -65,6 +71,25 @@ async function createPromotedPost(promotion, business, item, userId) {
   });
 }
 
+async function activatePromotedItem(promotion) {
+  if (promotion.itemType === 'job') {
+    await Job.updateOne(
+      { _id: promotion.itemRef },
+      { $set: { promoted: true, promotedUntil: promotion.endsAt } }
+    );
+  } else if (promotion.itemType === 'event') {
+    await Event.updateOne(
+      { _id: promotion.itemRef },
+      { $set: { promoted: true, promotedUntil: promotion.endsAt } }
+    );
+  } else if (promotion.itemType === 'business') {
+    await Business.updateOne(
+      { _id: promotion.itemRef },
+      { $set: { boosted: true, boostedUntil: promotion.endsAt } }
+    );
+  }
+}
+
 exports.previewItem = async (req, res) => {
   try {
     const { type, id } = req.query;
@@ -91,15 +116,25 @@ exports.previewItem = async (req, res) => {
 
 exports.estimateCost = async (req, res) => {
   try {
+    const itemType = String(req.body?.itemType || 'job');
+    const pricing = await getPromotionPricing(itemType);
+    if (!pricing) return res.status(500).json({ error: 'Promotion pricing is not configured' });
     const days = Number(req.body?.durationDays);
-    if (!Number.isInteger(days) || days < FIXED_MIN_DAYS || days > FIXED_MAX_DAYS) {
-      return res.status(400).json({ error: `Duration must be ${FIXED_MIN_DAYS}-${FIXED_MAX_DAYS} days` });
+    if (!Number.isInteger(days) || days < pricing.minDays || days > pricing.maxDays) {
+      return res.status(400).json({ error: `Duration must be ${pricing.minDays}-${pricing.maxDays} days` });
     }
-    const original = FIXED_DAILY_BUDGET * days;
-    const afterDiscount = original * (1 - FIXED_DISCOUNT_PERCENT / 100);
-    const vatAmount = afterDiscount * FIXED_VAT_PERCENT / 100;
+    const original = pricing.basePricePerDay * days;
+    const afterDiscount = original * (1 - pricing.discountPercent / 100);
+    const vatAmount = afterDiscount * pricing.vatPercent / 100;
     const totalCost = Math.round((afterDiscount + vatAmount) * 100) / 100;
-    return res.json({ dailyBudget: FIXED_DAILY_BUDGET, durationDays: days, totalCost, estimatedImpressions: Math.round(FIXED_DAILY_BUDGET * 4 * days) });
+    return res.json({
+      dailyBudget: pricing.basePricePerDay,
+      durationDays: days,
+      minDays: pricing.minDays,
+      maxDays: pricing.maxDays,
+      totalCost,
+      estimatedImpressions: Math.round(pricing.basePricePerDay * 4 * days),
+    });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -114,9 +149,11 @@ exports.promoteDraft = async (req, res) => {
     const headline = String(body.headline || '').trim();
     if (headline.length < 3) return res.status(400).json({ error: 'Headline is required' });
     if (!body.ctaType) return res.status(400).json({ error: 'Call-to-action is required' });
+    const pricing = await getPromotionPricing(body.itemType);
+    if (!pricing) return res.status(500).json({ error: 'Promotion pricing is not configured' });
     const days = Number(body.days);
-    if (!Number.isInteger(days) || days < FIXED_MIN_DAYS || days > FIXED_MAX_DAYS) {
-      return res.status(400).json({ error: `Duration must be between ${FIXED_MIN_DAYS} and ${FIXED_MAX_DAYS} days` });
+    if (!Number.isInteger(days) || days < pricing.minDays || days > pricing.maxDays) {
+      return res.status(400).json({ error: `Duration must be between ${pricing.minDays} and ${pricing.maxDays} days` });
     }
 
     const business = await getOwnedBusiness(req.userId);
@@ -124,9 +161,9 @@ exports.promoteDraft = async (req, res) => {
     const item = await verifyItem(req.userId, body.itemType, body.itemRef, business._id);
     if (!item) return res.status(404).json({ error: 'Item not found or not yours' });
 
-    const original = FIXED_DAILY_BUDGET * days;
-    const afterDiscount = original * (1 - FIXED_DISCOUNT_PERCENT / 100);
-    const vatAmount = afterDiscount * FIXED_VAT_PERCENT / 100;
+    const original = pricing.basePricePerDay * days;
+    const afterDiscount = original * (1 - pricing.discountPercent / 100);
+    const vatAmount = afterDiscount * pricing.vatPercent / 100;
     const totalCost = Math.round((afterDiscount + vatAmount) * 100) / 100;
     const now = new Date();
 
@@ -146,7 +183,7 @@ exports.promoteDraft = async (req, res) => {
         ageMin: Number(body.audience?.ageMin) || 18,
         ageMax: Number(body.audience?.ageMax) || 65,
       },
-      dailyBudget: FIXED_DAILY_BUDGET,
+      dailyBudget: pricing.basePricePerDay,
       durationDays: days,
       totalCost,
       startsAt: now,
@@ -201,12 +238,29 @@ exports.payPromotion = async (req, res) => {
       promotion.startsAt = startsAt;
       promotion.endsAt = new Date(startsAt.getTime() + promotion.durationDays * 24 * 60 * 60 * 1000);
       await promotion.save();
+      await activatePromotedItem(promotion);
 
       if (!promotion.post) {
         const post = await createPromotedPost(promotion, business, item, req.userId);
         promotion.post = post._id;
         await promotion.save();
       }
+      await PaymentRequest.updateOne(
+        { user: req.userId, purpose: 'promotion', promotion: promotion._id, method: 'riseup_pay' },
+        {
+          $setOnInsert: {
+            user: req.userId,
+            purpose: 'promotion',
+            amount: promotion.totalCost,
+            method: 'riseup_pay',
+            status: 'approved',
+            promotion: promotion._id,
+            transactionRef: promotion.paymentRef,
+            reviewedAt: new Date(),
+          },
+        },
+        { upsert: true }
+      );
       return res.json({ success: true, paymentMethod: 'riseup_pay', promotionId: promotion._id });
     }
 
@@ -295,6 +349,7 @@ exports.confirmKhaltiPromotion = async (req, res) => {
     promotion.startsAt = startsAt;
     promotion.endsAt = new Date(startsAt.getTime() + promotion.durationDays * 24 * 60 * 60 * 1000);
     await promotion.save();
+    await activatePromotedItem(promotion);
     if (!promotion.post) {
       const business = await Business.findById(promotion.business);
       let item = bodyItemFallback(business);
@@ -304,6 +359,22 @@ exports.confirmKhaltiPromotion = async (req, res) => {
       promotion.post = post._id;
       await promotion.save();
     }
+    await PaymentRequest.updateOne(
+      { user: req.userId, purpose: 'promotion', promotion: promotion._id, method: 'khalti' },
+      {
+        $setOnInsert: {
+          user: req.userId,
+          purpose: 'promotion',
+          amount: promotion.totalCost,
+          method: 'khalti',
+          status: 'approved',
+          promotion: promotion._id,
+          transactionRef: promotion.paymentRef || pidx,
+          reviewedAt: new Date(),
+        },
+      },
+      { upsert: true }
+    );
     return res.json({ success: true, promotionId: promotion._id, status: 'active' });
   } catch (err) {
     return res.status(500).json({ error: err.message });

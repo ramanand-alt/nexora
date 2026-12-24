@@ -4,14 +4,15 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Mail, MapPin, Calendar, GraduationCap, Globe, Building2,
-  ShieldCheck, Code2, ArrowLeft,
+  Code2, ArrowLeft,
   UserPlus, UserCheck, Users, Loader2, ShieldBan, Star, Briefcase,
-  MessageCircle, Gavel, Handshake,
+  MessageCircle, Gavel, Handshake, Crown,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../lib/api';
 import PostCard from '../components/PostCard';
 import RatingWidget from '../components/RatingWidget';
+import NameWithBadge from '../components/NameWithBadge';
 import { profileUrl } from '../lib/profileUrl';
 
 /* ---------- inline brand icons ---------- */
@@ -352,8 +353,11 @@ export default function ProfileView() {
 
             <div className="flex-1 min-w-0 pb-1">
               <h1 className="text-base sm:text-2xl font-bold text-gray-900 flex items-center gap-1.5 min-w-0">
-                <span className="truncate">{profile.name}</span>
-                <ShieldCheck size={15} className="text-[#00A3FF] fill-[#00A3FF]/20 shrink-0" />
+                <NameWithBadge
+                  name={profile.name}
+                  plan={profile.plan}
+                  className="font-bold"
+                />
               </h1>
 
               {/* Username — only rendered when the user has set one */}

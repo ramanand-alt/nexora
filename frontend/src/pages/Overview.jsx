@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import {
   Users, Building2, FileText, CheckCircle, MessageSquare,
   ShieldAlert, TrendingUp, Heart, MessageCircle, Share2, Activity,
-  ArrowRight, Loader2, AlertCircle, Star, Bug, Lightbulb
+  ArrowRight, Loader2, AlertCircle, Star, Bug, Lightbulb,
+  Briefcase, Calendar
 } from 'lucide-react';
 import API from '../lib/api';
 import { GaugeChart, TradingChart } from '../components/Charts';
@@ -44,6 +45,9 @@ export default function Overview() {
     { title: 'Total Users', value: stats.totalUsers, icon: Users, color: 'text-blue-600', bg: 'bg-blue-50', link: '/dashboard/users' },
     { title: 'Businesses', value: stats.totalBusinesses, icon: Building2, color: 'text-purple-600', bg: 'bg-purple-50', link: '/dashboard/businesses' },
     { title: 'Pending Verif.', value: stats.pendingBusinesses, icon: CheckCircle, color: 'text-amber-600', bg: 'bg-amber-50', link: '/dashboard/businesses' },
+    { title: 'Jobs', value: stats.totalJobs ?? 0, icon: Briefcase, color: 'text-indigo-600', bg: 'bg-indigo-50', link: '/dashboard/opportunities?tab=jobs' },
+    { title: 'Internships', value: stats.totalInternships ?? 0, icon: Briefcase, color: 'text-cyan-600', bg: 'bg-cyan-50', link: '/dashboard/opportunities?tab=internships' },
+    { title: 'Events', value: stats.totalEvents ?? 0, icon: Calendar, color: 'text-orange-600', bg: 'bg-orange-50', link: '/dashboard/opportunities?tab=events' },
     { title: 'Total Posts', value: stats.totalPosts, icon: FileText, color: 'text-green-600', bg: 'bg-green-50', link: '/dashboard/users' },
     { title: 'Feedback', value: stats.totalFeedback, icon: MessageSquare, color: 'text-pink-600', bg: 'bg-pink-50', link: '/dashboard/feedback' },
     { title: 'Blocked Users', value: stats.blockedUsers, icon: ShieldAlert, color: 'text-red-600', bg: 'bg-red-50', link: '/dashboard/users' },
@@ -91,7 +95,7 @@ export default function Overview() {
       </div>
 
       {/* KPI Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 lg:gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 lg:gap-4">
         {kpis.map((card, i) => (
           <Link
             key={i}

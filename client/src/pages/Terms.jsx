@@ -89,7 +89,7 @@ function PoliciesIndex() {
             keeping the platform safe.
           </p>
           <p className="mt-2 text-sm text-gray-500">
-            Operated by Riseup-Tech Software Company Pvt. Ltd. · Nepal
+            Operated by Riseup-Tech Software Company. · Nepal
           </p>
         </div>
       </header>
@@ -266,7 +266,7 @@ function PolicyDetail() {
                       {activePolicy.title}
                     </h1>
                     <p className="mt-1 text-sm text-gray-600">
-                      Nexora · Riseup-Tech Software Company Pvt. Ltd.
+                      Nexora · Riseup-Tech Software Company.
                     </p>
                   </div>
                 </div>

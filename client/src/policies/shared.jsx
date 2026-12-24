@@ -1,7 +1,7 @@
 // src/data/policies/shared.jsx
 import React from 'react';
 
-export const COMPANY = 'Riseup-Tech Software Company Pvt. Ltd.';
+export const COMPANY = 'Riseup-Tech Software Company.';
 export const WEBSITE = 'https://nexora.riseuptech.com.np';
 export const EMAIL = 'mail@riseuptech.com.np';
 

@@ -76,6 +76,8 @@ const businessSchema = new mongoose.Schema({
   isSubmitted: { type: Boolean, default: false },
   status: { type: String, enum: ['Draft', 'Pending', 'Verified', 'Rejected'], default: 'Draft' },
   applicationId: { type: String, unique: true },
+  boosted: { type: Boolean, default: false },
+  boostedUntil: { type: Date, default: null },
   followers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
   managers: [{
     user: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

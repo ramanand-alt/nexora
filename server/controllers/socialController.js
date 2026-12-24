@@ -223,7 +223,7 @@ exports.getUserProfile = async (req, res) => {
     if (!currentUserId) {
       const posts = await Post.find({ author: targetUserId, visibility: 'public' })
         .select('+viewers')
-        .populate('author', 'name username occupation profileImageUrl')
+        .populate('author', 'name username occupation profileImageUrl plan')
         .populate('business', 'brandName legalName logoUrl')
         .populate('comments.user', 'name username profileImageUrl')
         .populate('comments.replies.user', 'name username profileImageUrl')
@@ -271,7 +271,7 @@ exports.getUserProfile = async (req, res) => {
 
     let posts = await Post.find(postQuery)
       .select('+viewers')
-      .populate('author', 'name username occupation profileImageUrl')
+      .populate('author', 'name username occupation profileImageUrl plan')
       .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name username profileImageUrl')
       .populate('comments.replies.user', 'name username profileImageUrl')
@@ -413,7 +413,7 @@ exports.createPost = async (req, res) => {
     });
 
     const populated = await Post.findById(post._id)
-      .populate('author', 'name occupation profileImageUrl')
+      .populate('author', 'name occupation profileImageUrl plan')
       .populate('business', 'brandName legalName logoUrl');
     return res.status(201).json(populated);
   } catch (err) {
@@ -497,7 +497,7 @@ exports.promoteToPost = async (req, res) => {
     });
 
     const populated = await Post.findById(post._id)
-      .populate('author', 'name occupation profileImageUrl')
+      .populate('author', 'name occupation profileImageUrl plan')
       .populate('business', 'brandName legalName logoUrl');
     return res.status(201).json(populated);
   } catch (err) {
@@ -530,7 +530,7 @@ exports.getPosts = async (req, res) => {
         visibility: { $in: ['public', 'companions'] },
       })
         .select('+viewers')
-        .populate('author', 'name occupation profileImageUrl')
+        .populate('author', 'name occupation profileImageUrl plan')
         .populate('comments.user', 'name profileImageUrl')
         .populate('comments.replies.user', 'name profileImageUrl')
         .sort({ promoted: -1, createdAt: -1 })
@@ -560,7 +560,7 @@ exports.getPosts = async (req, res) => {
       ]);
 
       const populated = await Post.populate(posts, [
-        { path: 'author', select: 'name occupation profileImageUrl' },
+        { path: 'author', select: 'name occupation profileImageUrl plan' },
         { path: 'business', select: 'brandName legalName logoUrl' },
         { path: 'comments.user', select: 'name profileImageUrl' },
         { path: 'comments.replies.user', select: 'name profileImageUrl' },
@@ -574,7 +574,7 @@ exports.getPosts = async (req, res) => {
       author: { $nin: [...hiddenUserIds] },
     })
       .select('+viewers')
-      .populate('author', 'name occupation profileImageUrl')
+      .populate('author', 'name occupation profileImageUrl plan')
       .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name profileImageUrl')
       .populate('comments.replies.user', 'name profileImageUrl')
@@ -596,7 +596,7 @@ exports.getBusinessPosts = async (req, res) => {
       return res.status(400).json({ error: 'Invalid business id' });
     }
     const posts = await Post.find({ business: bizId, visibility: 'public' })
-      .populate('author', 'name occupation profileImageUrl')
+      .populate('author', 'name occupation profileImageUrl plan')
       .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name profileImageUrl')
       .populate('comments.replies.user', 'name profileImageUrl')
@@ -616,7 +616,7 @@ exports.getPostById = async (req, res) => {
     }
 
     const post = await Post.findById(id)
-      .populate('author', 'name occupation profileImageUrl')
+      .populate('author', 'name occupation profileImageUrl plan')
       .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name profileImageUrl')
       .populate('comments.replies.user', 'name profileImageUrl');
@@ -685,7 +685,7 @@ exports.getUserPosts = async (req, res) => {
 
     const posts = await Post.find(query)
       .select('+viewers')
-      .populate('author', 'name username occupation profileImageUrl')
+      .populate('author', 'name username occupation profileImageUrl plan')
       .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name username profileImageUrl')
       .populate('comments.replies.user', 'name username profileImageUrl')
@@ -1853,8 +1853,8 @@ exports.updateBusinessBanner = async (req, res) => {
 exports.getNetwork = async (req, res) => {
   try {
     const currentUser = await User.findById(req.userId)
-      .populate('followers', 'name occupation profileImageUrl')
-      .populate('following', 'name occupation profileImageUrl');
+      .populate('followers', 'name occupation profileImageUrl plan')
+      .populate('following', 'name occupation profileImageUrl plan');
     if (!currentUser) return res.status(404).json({ error: 'User not found' });
 
     const followerIds = new Set(currentUser.followers.map((u) => String(u._id)));
@@ -1875,7 +1875,7 @@ exports.getNetwork = async (req, res) => {
       isBlocked: { $ne: true },
       isDeactivated: { $ne: true },
     })
-      .select('name occupation followers profileImageUrl')
+      .select('name occupation followers profileImageUrl plan')
       .limit(10);
 
     const suggestions = potential
@@ -1929,7 +1929,7 @@ exports.getMySavedPosts = async (req, res) => {
       author: { $nin: [...hiddenUserIds] },
     })
       .select('+viewers')
-      .populate('author', 'name occupation profileImageUrl')
+      .populate('author', 'name occupation profileImageUrl plan')
       .populate('business', 'brandName legalName logoUrl')
       .populate('comments.user', 'name profileImageUrl')
       .populate('comments.replies.user', 'name profileImageUrl')
@@ -2021,7 +2021,7 @@ exports.updatePost = async (req, res) => {
     await post.save();
 
     const populated = await Post.findById(post._id)
-      .populate('author', 'name occupation profileImageUrl')
+      .populate('author', 'name occupation profileImageUrl plan')
       .populate('comments.user', 'name profileImageUrl')
       .populate('comments.replies.user', 'name profileImageUrl');
 

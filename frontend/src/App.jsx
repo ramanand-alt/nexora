@@ -9,6 +9,10 @@ import UserDetails from './pages/UserDetails';
 import ManageAdmins from './pages/ManageAdmins';
 import SuperAdminRoute from './components/SuperAdminRoute';
 import ManageFeedback from './pages/ManageFeedback';
+import ManagePricing from './pages/ManagePricing';
+import ManagePaymentRequests from './pages/ManagePaymentRequests';
+import ManageQrConfig from './pages/ManageQrConfig';
+import ManageOpportunities from './pages/ManageOpportunities';
 
 
 const ProtectedRoute = ({ children }) => {
@@ -36,6 +40,10 @@ export default function App() {
           <Route path="businesses" element={<ManageBusinesses />} />
           <Route path="businesses/:id" element={<BusinessDetails />} />
           <Route path="/dashboard/feedback" element={<ManageFeedback />} />
+          <Route path="/dashboard/pricing" element={<ManagePricing />} />
+          <Route path="/dashboard/payments" element={<ManagePaymentRequests />} />
+          <Route path="/dashboard/qr" element={<ManageQrConfig />} />
+          <Route path="/dashboard/opportunities" element={<ManageOpportunities />} />
           {/* Super-admin only */}
           <Route
             path="admins"
