@@ -463,7 +463,7 @@ export default function Discover() {
 
       {/* HEADER — sticky, hides via transform (no layout shift) */}
       <div
-        className={`sticky top-0 z-30 transition-transform duration-300 ease-out will-change-transform ${
+        className={`sticky top-0 z-50 transition-transform duration-300 ease-out will-change-transform ${
           hideHeader ? '-translate-y-full' : 'translate-y-0'
         }`}
       >
@@ -516,11 +516,9 @@ export default function Discover() {
           </div>
         )}
 
-        {/* STICKY SEARCH + TABS — pins below the header, then moves to top */}
+        {/* STICKY SEARCH + TABS — pins only when the header is hidden */}
         <div
-          className={`sticky z-40 -mx-4 lg:-mx-8 px-4 lg:px-8 pt-4 pb-3 bg-[#F4F7FE]/95 backdrop-blur-md transition-all duration-300 ease-out ${
-            hideHeader ? 'top-0' : 'top-[150px] lg:top-[180px]'
-          }`}
+          className={`${hideHeader ? 'sticky top-0' : 'relative'} z-40 -mx-4 lg:-mx-8 px-4 lg:px-8 pt-4 pb-3 bg-[#F4F7FE]/95 backdrop-blur-md transition-shadow duration-300`}
         >
           {/* <UnifiedSearchResults /> */}
 
