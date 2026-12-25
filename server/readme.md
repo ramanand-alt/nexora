@@ -369,6 +369,12 @@ Example:
 http://localhost:5000
 ```
 
+### Vercel Serverless Deployment
+
+Set the Vercel project root to `server` and add the required environment variables in the Vercel project settings. The included `vercel.json` routes requests to `server.js`, which exports the Express app for serverless execution.
+
+MongoDB connections are cached across warm function invocations. The REST API can run on Vercel, but Socket.IO requires a persistent Node.js host or a separate Socket.IO deployment.
+
 ## 📡 Frontend Integration
 
 The Nexora frontend communicates with the backend through HTTP requests.

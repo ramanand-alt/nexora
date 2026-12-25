@@ -1,4 +1,4 @@
-// server/index.js
+// server/server.js
 require('dotenv').config();
 const http = require('http');
 const express = require('express');
@@ -97,20 +97,21 @@ async function seedPlansAndPricing() {
   }
 }
 
-// FIX: validate required env at boot
 const REQUIRED_ENV = [
   'MONGODB_URI', 'JWT_SECRET', 'FRONTEND_URL',
   'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET',
 ];
-for (const k of REQUIRED_ENV) {
-  if (!process.env[k]) {
-    console.error(`❌ Missing required env: ${k}`);
-    process.exit(1);
+
+function validateRequiredEnv() {
+  const missing = REQUIRED_ENV.filter((key) => !process.env[key]);
+  if (missing.length) {
+    throw new Error(`Missing required environment variables: ${missing.join(', ')}`);
   }
 }
 
 const app = express();
-const server = http.createServer(app);
+const isVercel = Boolean(process.env.VERCEL);
+const server = isVercel ? null : http.createServer(app);
 
 // FIX: multi-origin CORS
 const allowedOrigins = [
@@ -132,17 +133,20 @@ app.use(
   })
 );
 
-const io = new Server(server, {
-  cors: {
-    origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
-      return callback(new Error('Not allowed by CORS'));
+let io;
+if (server) {
+  io = new Server(server, {
+    cors: {
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        return callback(new Error('Not allowed by CORS'));
+      },
+      credentials: true,
     },
-    credentials: true,
-  },
-});
-setupSocket(io);
-app.set('io', io);
+  });
+  setupSocket(io);
+  app.set('io', io);
+}
 
 app.use(helmet({
   crossOriginOpenerPolicy: { policy: 'same-origin-allow-popups' },
@@ -167,6 +171,36 @@ const otpLimiter = rateLimit({
 });
 
 app.get('/', (_req, res) => res.json({ ok: true, service: 'Nexora API' }));
+
+let initializationPromise;
+
+async function initializeDatabase() {
+  validateRequiredEnv();
+  await connectDB();
+  await seedPlansAndPricing();
+}
+
+async function ensureDatabaseInitialized() {
+  if (!initializationPromise) {
+    initializationPromise = initializeDatabase();
+  }
+
+  try {
+    await initializationPromise;
+  } catch (error) {
+    initializationPromise = null;
+    throw error;
+  }
+}
+
+app.use(async (_req, _res, next) => {
+  try {
+    await ensureDatabaseInitialized();
+    next();
+  } catch (error) {
+    next(error);
+  }
+});
 
 app.use('/api/auth/request-otp', otpLimiter);
 app.use('/api/auth/account/deletion-otp', otpLimiter);
@@ -194,18 +228,11 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 5000;
-if (process.env.VERCEL) {
-  connectDB()
-    .then(async () => {
-      await seedPlansAndPricing();
-      startCleanupWorker();
-    })
-    .catch((err) => console.error('❌ DB connection failed:', err.message));
+if (isVercel) {
   module.exports = app;
 } else {
-  connectDB()
-    .then(async () => {
-      await seedPlansAndPricing();
+  ensureDatabaseInitialized()
+    .then(() => {
       startCleanupWorker();
       server.listen(PORT, () => console.log(`🚀 API on http://localhost:${PORT}`));
     })
