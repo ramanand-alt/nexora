@@ -5,10 +5,5 @@
       "src": "server/index.js",
       "use": "@vercel/node"
     }
-  ],
-  "functions": {
-    "server/index.js": {
-      "maxDuration": 30
-    }
-  }
+  ]
 }
