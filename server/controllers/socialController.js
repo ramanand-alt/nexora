@@ -1311,6 +1311,7 @@ exports.getAllJobs = async (req, res) => {
   try {
     const jobs = await Job.find({ status: 'Open' })
       .populate({ path: 'business', select: 'brandName legalName logoUrl status' })
+      .populate('postedBy', 'name profileImageUrl plan')
       .populate('comments.user', 'name profileImageUrl')
       .sort({ createdAt: -1 });
     return res.status(200).json(jobs);
@@ -1326,18 +1327,35 @@ exports.getJobDetails = async (req, res) => {
         'business',
         'brandName legalName logoUrl description website fullAddress companyEmail contactNumber status'
       )
+      .populate('postedBy', 'name profileImageUrl plan')
       .populate('comments.user', 'name profileImageUrl');
     if (!job) return res.status(404).json({ error: 'Job not found' });
 
     const relatedJobs = await Job.find({
       _id: { $ne: job._id },
       status: 'Open',
-      $or: [{ category: job.category }, { business: job.business._id }],
+      $or: [
+        { category: job.category },
+        ...(job.business ? [{ business: job.business._id }] : []),
+        ...(job.postedBy ? [{ postedBy: job.postedBy._id || job.postedBy }] : []),
+      ],
     })
       .populate('business', 'brandName legalName logoUrl')
+      .populate('postedBy', 'name profileImageUrl plan')
       .limit(3);
 
     return res.status(200).json({ job, relatedJobs });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+};
+
+exports.getMyJobs = async (req, res) => {
+  try {
+    const jobs = await Job.find({ postedBy: req.userId })
+      .sort({ createdAt: -1 })
+      .lean();
+    return res.json(jobs);
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
@@ -1442,6 +1460,7 @@ exports.createStoryUploadSignature = async (req, res) => {
       nexora_events: ['image'],
       nexora_event_docs: ['raw'],
       nexora_posts: ['image', 'video'],
+      nexora_portfolio: ['image', 'raw'],
     };
     if (!Object.prototype.hasOwnProperty.call(allowedMediaTypes, folder) || !allowedMediaTypes[folder].includes(mediaType)) {
       return res.status(400).json({

@@ -53,12 +53,12 @@ export default function Work() {
 
   const filteredJobs = useMemo(() => jobs.filter((job) => {
     const matchesTab = activeTab === 'All' || activeTab === job.type;
-    const haystack = `${job.title || ''} ${job.business?.brandName || ''} ${job.business?.legalName || ''}`.toLowerCase();
+    const haystack = `${job.title || ''} ${job.business?.brandName || ''} ${job.business?.legalName || ''} ${job.postedBy?.name || ''}`.toLowerCase();
     return matchesTab && (!q || haystack.includes(q));
   }), [jobs, activeTab, q]);
 
   const filteredEvents = useMemo(() => events.filter((ev) => {
-    const haystack = `${ev.title || ''} ${ev.eventType || ''} ${ev.business?.brandName || ''} ${(ev.tags || []).join(' ')}`.toLowerCase();
+    const haystack = `${ev.title || ''} ${ev.eventType || ''} ${ev.business?.brandName || ''} ${ev.postedBy?.name || ''} ${(ev.tags || []).join(' ')}`.toLowerCase();
     return !q || haystack.includes(q);
   }), [events, q]);
 
@@ -214,7 +214,7 @@ function JobCard({ job, isGuest, navigate }) {
           </div>
           <div>
             <h4 className="text-xs font-bold text-gray-500">
-              {job.business?.brandName || job.business?.legalName}
+              {job.business?.brandName || job.business?.legalName || job.postedBy?.name || 'Individual'}
             </h4>
             <span className="text-[10px] text-gray-400">
               Posted {new Date(job.createdAt).toLocaleDateString()}
@@ -298,7 +298,7 @@ function EventCard({ event, navigate }) {
           </div>
           <div>
             <h4 className="text-xs font-bold text-gray-500">
-              {event.business?.brandName || 'Organizer'}
+              {event.business?.brandName || event.postedBy?.name || 'Organizer'}
             </h4>
             <span className="text-[10px] text-gray-400">
               {start ? start.toLocaleDateString() : 'Date TBA'}

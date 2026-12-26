@@ -94,6 +94,7 @@ router.put('/business/applications/:id', requireAuth, businessController.updateA
 
 // ---- jobs ----
 router.get('/jobs', optionalAuth, socialController.getAllJobs);
+router.get('/jobs/my/list', requireAuth, socialController.getMyJobs);
 router.get('/jobs/:id', optionalAuth, socialController.getJobDetails);
 router.post('/jobs/:jobId/apply', requireAuth, socialController.submitApplication);
 router.put('/jobs/:id/like', requireAuth, socialController.toggleJobLike);

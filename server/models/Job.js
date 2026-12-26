@@ -1,7 +1,13 @@
 const mongoose = require('mongoose');
 
 const jobSchema = new mongoose.Schema({
-  business: { type: mongoose.Schema.Types.ObjectId, ref: 'Business', required: true },
+  business: { type: mongoose.Schema.Types.ObjectId, ref: 'Business', default: null },
+  postedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  posterType: {
+    type: String,
+    enum: ['business', 'user'],
+    default: 'business',
+  },
   title: { type: String, required: true },
   type: { type: String, enum: ['Job', 'Internship'], required: true },
   category: { type: String },

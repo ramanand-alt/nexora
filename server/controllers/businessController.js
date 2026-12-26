@@ -1,6 +1,7 @@
 // server/controllers/businessController.js
 const Job = require('../models/Job');
 const Application = require('../models/Application');
+const User = require('../models/User');
 const {
   getUserBusinessAccess,
   hasPermission,
@@ -54,12 +55,22 @@ const ALLOWED_JOB_FIELDS = [
 exports.createJob = async (req, res) => {
   try {
     const access = await getUserBusinessAccess(req.userId, req.body.businessId);
-    if (!access) return res.status(403).json({ error: 'You do not have access to this business' });
+    let business = access?.business;
+    if (!access) {
+      const user = await User.findById(req.userId).select('plan planExpiresAt');
+      const expired =
+        user?.planExpiresAt && new Date(user.planExpiresAt) <= new Date();
+      if (!user || expired || user.plan !== 'premium') {
+        return res.status(403).json({
+          error: 'You must be a verified business or a Nexora Premium member to post jobs',
+        });
+      }
+    }
     if (!['Job', 'Internship'].includes(req.body.type)) {
       return res.status(400).json({ error: 'Invalid posting type' });
     }
     const scope = req.body.type === 'Internship' ? 'internships' : 'jobs';
-    if (!hasPermission(access.permissions, scope)) {
+    if (access && !hasPermission(access.permissions, scope)) {
       return res.status(403).json({ error: `You do not have permission to manage ${scope}` });
     }
     const payload = {};
@@ -70,7 +81,12 @@ exports.createJob = async (req, res) => {
       return res.status(400).json({ error: 'Missing required job fields' });
     }
 
-    const job = await Job.create({ ...payload, business: access.business._id });
+    const job = await Job.create({
+      ...payload,
+      business: business?._id || null,
+      postedBy: req.userId,
+      posterType: business ? 'business' : 'user',
+    });
     return res.status(201).json(job);
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -79,18 +95,25 @@ exports.createJob = async (req, res) => {
 
 exports.deleteJob = async (req, res) => {
   try {
-    const access = await getUserBusinessAccess(req.userId, req.body.businessId);
-    if (!access) return res.status(403).json({ error: 'You do not have access to this business' });
+    const job = await Job.findById(req.params.id).select('type business postedBy');
+    if (!job) return res.status(404).json({ error: 'Job not found' });
 
-    const job = await Job.findOne({ _id: req.params.id, business: access.business._id }).select('type');
-    if (!job) return res.status(404).json({ error: 'Job not found or not yours' });
-    const scope = job.type === 'Internship' ? 'internships' : 'jobs';
-    if (!hasPermission(access.permissions, scope)) {
-      return res.status(403).json({ error: `You do not have permission to manage ${scope}` });
+    let ownsJob = String(job.postedBy) === String(req.userId);
+    if (!ownsJob) {
+      const access = await getUserBusinessAccess(req.userId, req.body.businessId);
+      ownsJob = !!(
+        access &&
+        job.business &&
+        String(job.business) === String(access.business._id) &&
+        hasPermission(
+          access.permissions,
+          job.type === 'Internship' ? 'internships' : 'jobs'
+        )
+      );
     }
+    if (!ownsJob) return res.status(403).json({ error: 'You do not own this job' });
 
-    const deleted = await Job.findOneAndDelete({ _id: req.params.id, business: access.business._id });
-    if (!deleted) return res.status(404).json({ error: 'Job not found or not yours' });
+    await Job.findByIdAndDelete(job._id);
     return res.json({ success: true });
   } catch (err) {
     return res.status(500).json({ error: err.message });

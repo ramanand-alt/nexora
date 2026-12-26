@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import { AuthProvider } from './context/AuthContext';
 import { SocketProvider } from './context/SocketContext';
@@ -56,6 +56,8 @@ const PromotePage = lazy(() => import('./pages/PromotePage'));
 const PromotePayPage = lazy(() => import('./pages/PromotePayPage'));
 const PromoteKhaltiReturn = lazy(() => import('./pages/PromoteKhaltiReturn'));
 const UserDashboard = lazy(() => import('./pages/UserDashboard'));
+const CreateJob = lazy(() => import('./pages/CreateJob'));
+const PortfolioRoutes = lazy(() => import('./components/portfolio/PortfolioRoutes'));
 const PlanPayment = lazy(() => import('./pages/PlanPayment'));
 
 function PageLoader() {
@@ -107,6 +109,7 @@ function AppRoutes() {
         </Route>
 
         <Route path="/job/:id" element={<JobDetails />} />
+        <Route path="/portfolio/:slug/*" element={<PathModePortfolio />} />
         <Route
           path="/complete-profile"
           element={<ProtectedRoute><CompleteProfile /></ProtectedRoute>}
@@ -137,6 +140,7 @@ function AppRoutes() {
           <Route path="/premium" element={<Premium />} />
           <Route path="/premium/pay" element={<PlanPayment />} />
           <Route path="/dashboard" element={<UserDashboard />} />
+          <Route path="/work/create" element={<CreateJob />} />
           <Route path="/profile/:identifier" element={<ProfileView />} />
           <Route path="/wallet" element={<Wallet />} />
           <Route path="/job/:id/apply" element={<ApplyJob />} />
@@ -152,6 +156,16 @@ function AppRoutes() {
       </Routes>
     </Suspense>
     </ErrorBoundary>
+  );
+}
+
+function PathModePortfolio() {
+  const { slug } = useParams();
+  return (
+    <PortfolioRoutes
+      slug={slug}
+      basePath={`/portfolio/${slug}`}
+    />
   );
 }
 

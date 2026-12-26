@@ -171,6 +171,12 @@ export default function ProfileView() {
     return () => { cancelled = true; };
   }, [profile?._id, token]);
 
+  useEffect(() => {
+    if (!profile?._id || !token) return;
+    api.recordProfileView(profile._id, { source: 'profile_link' }, token)
+      .catch(() => {});
+  }, [profile?._id, token]);
+
   const handleFollowToggle = async () => {
     if (followBusy) return;
     const targetId = String(profile?._id || identifier);

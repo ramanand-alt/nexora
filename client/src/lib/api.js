@@ -98,6 +98,7 @@ export const api = {
   getMyRatingOf: (id, token) => request(`/api/social/user/${id}/my-rating`, { token }),
   getSuggestions: (token) => request('/api/social/suggestions', { token }),
   getAllJobs: (token) => request('/api/social/jobs', { token }),
+  getMyJobs: (token) => request('/api/social/jobs/my/list', { token }),
   getBusinessJobs: (id, token) => request(`/api/social/business/${id}/jobs`, { token }),
   getMyApplications: (token) =>
     request('/api/social/applications/my', { token }),
@@ -316,6 +317,97 @@ export const api = {
   },
   getEvent: (id, token) => request(`/api/events/${id}`, { token }),
   createEvent: (data, token) => request('/api/events', { method: 'POST', body: data, token }),
+  recordProfileView: (userId, data, token) =>
+    request(`/api/profile-views/${userId}/view`, {
+      method: 'POST',
+      body: data,
+      token,
+    }),
+  getMyProfileVisitors: (days, token) =>
+    request(`/api/profile-views/me/visitors?days=${days}`, { token }),
+  getAnalyticsDashboard: (days, token) =>
+    request(`/api/analytics/dashboard?days=${days}`, { token }),
+  getMyPortfolio: (token) => request('/api/portfolio/me', { token }),
+  updateMyPortfolio: (data, token) =>
+    request('/api/portfolio/me', { method: 'PUT', body: data, token }),
+  togglePortfolio: (enabled, token) =>
+    request('/api/portfolio/me/toggle', {
+      method: 'POST',
+      body: { enabled },
+      token,
+    }),
+  addPortfolioProject: (data, token) =>
+    request('/api/portfolio/me/projects', {
+      method: 'POST',
+      body: data,
+      token,
+    }),
+  updatePortfolioProject: (projectId, data, token) =>
+    request(`/api/portfolio/me/projects/${projectId}`, {
+      method: 'PUT',
+      body: data,
+      token,
+    }),
+  removePortfolioProject: (projectId, token) =>
+    request(`/api/portfolio/me/projects/${projectId}`, {
+      method: 'DELETE',
+      token,
+    }),
+  addPortfolioService: (data, token) =>
+    request('/api/portfolio/me/services', { method: 'POST', body: data, token }),
+  updatePortfolioService: (id, data, token) =>
+    request(`/api/portfolio/me/services/${id}`, { method: 'PUT', body: data, token }),
+  removePortfolioService: (id, token) =>
+    request(`/api/portfolio/me/services/${id}`, { method: 'DELETE', token }),
+  addPortfolioCertificate: (data, token) =>
+    request('/api/portfolio/me/certificates', { method: 'POST', body: data, token }),
+  updatePortfolioCertificate: (id, data, token) =>
+    request(`/api/portfolio/me/certificates/${id}`, { method: 'PUT', body: data, token }),
+  removePortfolioCertificate: (id, token) =>
+    request(`/api/portfolio/me/certificates/${id}`, { method: 'DELETE', token }),
+  addPortfolioTestimonial: (data, token) =>
+    request('/api/portfolio/me/testimonials', { method: 'POST', body: data, token }),
+  updatePortfolioTestimonial: (id, data, token) =>
+    request(`/api/portfolio/me/testimonials/${id}`, { method: 'PUT', body: data, token }),
+  removePortfolioTestimonial: (id, token) =>
+    request(`/api/portfolio/me/testimonials/${id}`, { method: 'DELETE', token }),
+  addPortfolioPost: (data, token) =>
+    request('/api/portfolio/me/posts', { method: 'POST', body: data, token }),
+  updatePortfolioPost: (id, data, token) =>
+    request(`/api/portfolio/me/posts/${id}`, { method: 'PUT', body: data, token }),
+  removePortfolioPost: (id, token) =>
+    request(`/api/portfolio/me/posts/${id}`, { method: 'DELETE', token }),
+  getPortfolioAnalytics: (days, token) =>
+    request(`/api/portfolio/me/analytics?days=${days}`, { token }),
+  submitPortfolioContact: (slug, data) =>
+    request(`/api/portfolio/public/${encodeURIComponent(slug)}/contact`, {
+      method: 'POST',
+      body: data,
+    }),
+  trackPortfolioProjectView: (slug, projectId) =>
+    request(`/api/portfolio/public/${encodeURIComponent(slug)}/projects/${projectId}/view`, {
+      method: 'POST',
+    }),
+  trackCvDownload: (slug) =>
+    request(`/api/portfolio/public/${encodeURIComponent(slug)}/cv-download`, {
+      method: 'POST',
+    }),
+  getPublicPortfolio: (slug) =>
+    request(`/api/portfolio/public/${encodeURIComponent(slug)}`),
+  getPublicPortfolioPost: (slug, postSlug) =>
+    request(`/api/portfolio/public/${encodeURIComponent(slug)}/blog/${encodeURIComponent(postSlug)}`),
+  getPortfolioMessages: (token) =>
+    request('/api/portfolio/me/messages', { token }),
+  markPortfolioMessageRead: (id, token) =>
+    request(`/api/portfolio/me/messages/${id}/read`, {
+      method: 'PUT',
+      token,
+    }),
+  deletePortfolioMessage: (id, token) =>
+    request(`/api/portfolio/me/messages/${id}`, {
+      method: 'DELETE',
+      token,
+    }),
   updateEvent: (id, data, token) => request(`/api/events/${id}`, { method: 'PUT', body: data, token }),
   deleteEvent: (id, token) => request(`/api/events/${id}`, { method: 'DELETE', token }),
   getMyEvents: (token, businessId) =>
@@ -402,4 +494,10 @@ export async function uploadImage(file, token, folder = 'nexora_events') {
 export async function uploadEventDocument(file, token) {
   if (!file) throw new Error('Please select a document');
   return uploadCloudinaryResource(file, token, 'nexora_event_docs', 'raw');
+}
+
+export async function uploadPortfolioFile(file, token) {
+  if (!file) throw new Error('Please select a file');
+  const resourceType = file.type === 'application/pdf' ? 'raw' : 'image';
+  return uploadCloudinaryResource(file, token, 'nexora_portfolio', resourceType);
 }

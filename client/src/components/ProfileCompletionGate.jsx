@@ -6,6 +6,8 @@ import { useAuth } from '../context/AuthContext';
 import ProfileCompletionPopup from './ProfileCompletionPopup';
 
 const PUBLIC_PATHS = ['/login', '/signup', '/', '/complete-profile'];
+const isPublicPath = (pathname) =>
+  PUBLIC_PATHS.includes(pathname) || pathname.startsWith('/portfolio/');
 
 export default function ProfileCompletionGate({ children }) {
   const { user } = useAuth();
@@ -19,7 +21,7 @@ export default function ProfileCompletionGate({ children }) {
     const missing = user.profileMissingFields || [];
     const mustComplete = user.mandatorySinceStart && user.needsProfileCompletion;
 
-    if (mustComplete && !PUBLIC_PATHS.includes(location.pathname)) {
+    if (mustComplete && !isPublicPath(location.pathname)) {
       navigate('/complete-profile', { replace: true });
       return;
     }
@@ -28,7 +30,7 @@ export default function ProfileCompletionGate({ children }) {
       !mustComplete &&
       missing.length > 0 &&
       !dismissed &&
-      !PUBLIC_PATHS.includes(location.pathname) &&
+      !isPublicPath(location.pathname) &&
       sessionStorage.getItem('nexora_profile_popup_dismissed') !== '1'
     ) {
       setShowPopup(true);

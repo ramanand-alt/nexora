@@ -75,6 +75,9 @@ async function eventBusinessAccess(userId, businessId) {
 async function manageableEvent(userId, eventId) {
   const event = await Event.findById(eventId);
   if (!event) return { event: null, access: null };
+  if (event.postedBy && String(event.postedBy) === String(userId)) {
+    return { event, access: 'owner' };
+  }
   return {
     event,
     access: await eventBusinessAccess(userId, event.business),
@@ -84,8 +87,17 @@ async function manageableEvent(userId, eventId) {
 exports.createEvent = async (req, res) => {
   try {
     const access = await eventBusinessAccess(req.userId, req.body.businessId);
-    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
-    const business = access.business;
+    if (!access) {
+      const user = await User.findById(req.userId).select('plan planExpiresAt');
+      const expired =
+        user?.planExpiresAt && new Date(user.planExpiresAt) <= new Date();
+      if (!user || expired || user.plan !== 'premium') {
+        return res.status(403).json({
+          error: 'You must be a verified business or a Nexora Premium member to create events',
+        });
+      }
+    }
+    const business = access?.business;
     const payload = pick(req.body);
     const configurationError = validateRegistrationConfiguration(payload);
     if (configurationError) return res.status(400).json({ error: configurationError });
@@ -95,7 +107,9 @@ exports.createEvent = async (req, res) => {
     const status = req.body.status === 'Published' ? 'Published' : 'Draft';
     const event = await Event.create({
       ...payload,
-      business: business._id,
+      business: business?._id || null,
+      postedBy: req.userId,
+      posterType: business ? 'business' : 'user',
       createdBy: req.userId,
       status,
       publishedAt: status === 'Published' ? new Date() : undefined,
@@ -110,7 +124,7 @@ exports.updateEvent = async (req, res) => {
   try {
     const { event, access } = await manageableEvent(req.userId, req.params.id);
     if (!event) return res.status(404).json({ error: 'Event not found' });
-    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
+    if (!access) return res.status(403).json({ error: 'You do not have permission to manage this event' });
     const payload = pick(req.body);
     const configurationError = validateRegistrationConfiguration(payload);
     if (configurationError) return res.status(400).json({ error: configurationError });
@@ -130,7 +144,7 @@ exports.deleteEvent = async (req, res) => {
   try {
     const { event, access } = await manageableEvent(req.userId, req.params.id);
     if (!event) return res.status(404).json({ error: 'Event not found' });
-    if (!access) return res.status(403).json({ error: 'You do not have permission to manage business events' });
+    if (!access) return res.status(403).json({ error: 'You do not have permission to manage this event' });
     await event.deleteOne();
     await Promise.all([
       EventRegistration.deleteMany({ event: event._id }),
@@ -145,8 +159,10 @@ exports.deleteEvent = async (req, res) => {
 exports.getMyEvents = async (req, res) => {
   try {
     const access = await eventBusinessAccess(req.userId, req.query.businessId);
-    if (!access) return res.json([]);
-    const events = await Event.find({ business: access.business._id }).sort({ createdAt: -1 });
+    const filter = access
+      ? { $or: [{ business: access.business._id }, { postedBy: req.userId }] }
+      : { postedBy: req.userId };
+    const events = await Event.find(filter).sort({ createdAt: -1 });
     res.json(events);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -166,6 +182,7 @@ exports.getPublicEvents = async (req, res) => {
     }
     const events = await Event.find(filter)
       .populate('business', 'brandName legalName logoUrl')
+      .populate('postedBy', 'name profileImageUrl plan')
       .sort({ eventStart: 1 })
       .limit(100);
     res.json(events.map((event) => {
@@ -182,6 +199,7 @@ exports.getEventById = async (req, res) => {
   try {
     const event = await Event.findById(req.params.id)
       .populate('business', 'brandName legalName logoUrl fullAddress website')
+      .populate('postedBy', 'name profileImageUrl plan')
       .populate('judges.user', 'name profileImageUrl occupation');
     if (!event) return res.status(404).json({ error: 'Event not found' });
     const data = event.toObject();

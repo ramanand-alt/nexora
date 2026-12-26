@@ -122,11 +122,33 @@ const allowedOrigins = [
     .filter(Boolean),
 ];
 
+function isAllowedOrigin(origin) {
+  if (allowedOrigins.includes(origin)) return true;
+  try {
+    const host = new URL(origin).hostname;
+    const platformDomains = [
+      process.env.PLATFORM_DOMAIN || 'nexora.app',
+      ...allowedOrigins.map((value) => {
+        try {
+          return new URL(value).hostname;
+        } catch {
+          return '';
+        }
+      }),
+    ].filter(Boolean);
+    return platformDomains.some(
+      (domain) => host === domain || host.endsWith(`.${domain}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
 app.use(
   cors({
     origin(origin, cb) {
       if (!origin) return cb(null, true); // Postman/mobile
-      if (allowedOrigins.includes(origin)) return cb(null, true);
+      if (isAllowedOrigin(origin)) return cb(null, true);
       return cb(new Error('Not allowed by CORS'));
     },
     credentials: true,
@@ -138,7 +160,7 @@ if (server) {
   io = new Server(server, {
     cors: {
       origin(origin, callback) {
-        if (!origin || allowedOrigins.includes(origin)) return callback(null, true);
+        if (!origin || isAllowedOrigin(origin)) return callback(null, true);
         return callback(new Error('Not allowed by CORS'));
       },
       credentials: true,
@@ -215,6 +237,9 @@ app.use('/api/events', require('./routes/events'));
 app.use('/api/nexon-ai', require('./routes/nexonAi'));
 app.use('/api/wallet', require('./routes/wallet'));
 app.use('/api/plans', require('./routes/plans'));
+app.use('/api/profile-views', require('./routes/profileViews'));
+app.use('/api/analytics', require('./routes/analytics'));
+app.use('/api/portfolio', require('./routes/portfolio'));
 
 app.use((req, res) => res.status(404).json({ error: 'Not found' }));
 

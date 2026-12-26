@@ -1,7 +1,13 @@
 const mongoose = require('mongoose');
 
 const eventSchema = new mongoose.Schema({
-  business: { type: mongoose.Schema.Types.ObjectId, ref: 'Business', required: true },
+  business: { type: mongoose.Schema.Types.ObjectId, ref: 'Business', default: null },
+  postedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+  posterType: {
+    type: String,
+    enum: ['business', 'user'],
+    default: 'business',
+  },
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   eventType: {
     type: String,
